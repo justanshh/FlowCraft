@@ -207,7 +207,8 @@
         previewT: 0.45,
         animStart: Date.now() - 450,
         applyFlashUntil: 0,      // brief pressed state on the APPLY button
-        draggingMode: null       // "h1" | "h2" | "scrub" | null
+        draggingMode: null,      // "h1" | "h2" | "scrub" | null
+        dropdownOpen: false      // section picker menu under the preset header
     };
 
     // Remember direction, preview speed and library between sessions.
@@ -438,9 +439,13 @@
         // Stack a little sooner; the classic 447 px dock remains side-by-side.
         if (W < 440) {
             var topH = Math.max(150, Math.floor(H * 0.43));
-            topH = Math.min(topH, Math.max(112, H - 100));
+            // Never reserve less than the graph rows actually need: the header
+            // sits at topH + 8 and the action row ends at graphH + 62, so a
+            // topH below 126 made them overlap (issue #1).
+            topH = Math.min(topH, Math.max(130, H - 64));
             var graphH = Math.max(68, topH - 58);
-            var colsNarrow = chooseCols(visibleCount, W - 12, Math.max(80, H - (topH + 32)), W < 250 ? 3 : (W < 330 ? 4 : 5), 44);
+            var gridH = Math.max(32, H - (topH + 32));
+            var colsNarrow = chooseCols(visibleCount, W - 12, gridH, W < 250 ? 3 : (W < 330 ? 4 : 5), 44);
             var rowsNarrow = Math.max(1, Math.ceil(visibleCount / colsNarrow));
             L = {
                 W: W, H: H, vertical: true,
@@ -449,7 +454,7 @@
                 rx: 6, ry: 24 + graphH, rw: W - 12, rh: 16,
                 ax: 6, ay: 42 + graphH, aw: W - 12, ah: 20,
                 hx: 6, hy: topH + 8, hw: W - 12, hh: 18,
-                kx: 6, ky: topH + 28, kw: W - 12, kh: Math.max(80, H - (topH + 32)),
+                kx: 6, ky: topH + 28, kw: W - 12, kh: gridH,
                 cols: colsNarrow, rows: rowsNarrow
             };
         } else {
@@ -488,13 +493,25 @@
         // The default section fills its area exactly as before. Smaller sections
         // use the space they are given, but never taller than a square cell, so
         // rows sit tight under the header instead of stretching across the dock.
+        //
+        // Cell height is always derived from the grid rectangle divided by the
+        // number of rows, so a row can never draw outside the grid (issue #1).
+        // On very short docks the cells simply get small and labels are skipped.
         L.cellH = (state.activeLib === "default")
             ? L.kh / L.rows
             : Math.min(L.kh / L.rows, L.kw / L.cols + 6);
         return L;
     }
 
+    // The graph transform only depends on the graph rectangle and the current
+    // handle heights. It used to allocate four closures on every call, and it
+    // is called several times per frame (draw + pointer handling).
+    var graphTransformCache = { key: "", gt: null };
+
     function getGraphTransform() {
+        var key = L.gx + "|" + L.gy + "|" + L.gw + "|" + L.gh + "|" + state.y1 + "|" + state.y2;
+        if (graphTransformCache.key === key && graphTransformCache.gt) return graphTransformCache.gt;
+
         var minVal = Math.min(0.0, state.y1, state.y2) - 0.08;
         var maxVal = Math.max(1.0, state.y1, state.y2) + 0.08;
         var spanVal = Math.max(1.16, maxVal - minVal);
@@ -516,6 +533,64 @@
         return { mapX: mapX, mapY: mapY, unmapX: unmapX, unmapY: unmapY };
     }
 
+    // Sampled points only change when the curve or the graph rectangle changes.
+    // During preview playback both are constant, so every tick used to repeat
+    // ~60 bezier evaluations (main curve, reference curve, onion-skin ticks)
+    // for identical output. Cache them per frame instead.
+    var sampledCache = { curveKey: "", curvePts: null, refKey: "", refPts: null, tickKey: "", ticks: null };
+
+    function getMainCurvePoints(gt) {
+        var key = state.x1 + "|" + state.y1 + "|" + state.x2 + "|" + state.y2 + "|" +
+            L.gx + "|" + L.gy + "|" + L.gw + "|" + L.gh;
+        if (sampledCache.curveKey === key && sampledCache.curvePts) return sampledCache.curvePts;
+        var x0 = gt.mapX(0), y0 = gt.mapY(0), x3 = gt.mapX(1), y3 = gt.mapY(1);
+        var x1 = gt.mapX(state.x1), y1 = gt.mapY(state.y1), x2 = gt.mapX(state.x2), y2 = gt.mapY(state.y2);
+        var pts = [];
+        for (var s = 1; s <= 28; s++) {
+            var t = s / 28.0, mt = 1.0 - t;
+            pts.push([
+                mt*mt*mt*x0 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x3,
+                mt*mt*mt*y0 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y3
+            ]);
+        }
+        sampledCache.curveKey = key;
+        sampledCache.curvePts = pts;
+        return pts;
+    }
+
+    function getReferenceCurvePoints(gt) {
+        var key = L.gx + "|" + L.gy + "|" + L.gw + "|" + L.gh + "|" + state.y1 + "|" + state.y2;
+        if (sampledCache.refKey === key && sampledCache.refPts) return sampledCache.refPts;
+        var x0 = gt.mapX(0), y0 = gt.mapY(0), x3 = gt.mapX(1), y3 = gt.mapY(1);
+        var rx1 = gt.mapX(0.42), ry1 = gt.mapY(0.00), rx2 = gt.mapX(0.58), ry2 = gt.mapY(1.00);
+        var pts = [];
+        for (var rs = 0; rs <= 20; rs++) {
+            var rt = rs / 20.0, rmt = 1.0 - rt;
+            pts.push([
+                rmt*rmt*rmt*x0 + 3*rmt*rmt*rt*rx1 + 3*rmt*rt*rt*rx2 + rt*rt*rt*x3,
+                rmt*rmt*rmt*y0 + 3*rmt*rmt*rt*ry1 + 3*rmt*rt*rt*ry2 + rt*rt*rt*y3
+            ]);
+        }
+        sampledCache.refKey = key;
+        sampledCache.refPts = pts;
+        return pts;
+    }
+
+    function getOnionTickPositions(spanStart, spanLen, trackL, trackR) {
+        var key = state.x1 + "|" + state.y1 + "|" + state.x2 + "|" + state.y2 + "|" +
+            spanStart + "|" + spanLen + "|" + trackL + "|" + trackR;
+        if (sampledCache.tickKey === key && sampledCache.ticks) return sampledCache.ticks;
+        var arr = [];
+        for (var tk = 1; tk <= 13; tk++) {
+            var nt = tk / 14.0;
+            var tyVal = evalBezierY(nt, state.x1, state.y1, state.x2, state.y2);
+            arr.push(Math.max(trackL + 2, Math.min(trackR - 2, spanStart + tyVal * spanLen)));
+        }
+        sampledCache.tickKey = key;
+        sampledCache.ticks = arr;
+        return arr;
+    }
+
     function getDirectCanvasXY(e) {
         if (!e) return null;
         // EffectCraft ScriptUI MouseEvent.clientX/clientY are local to the event target.
@@ -532,6 +607,19 @@
             return { x: e.x, y: e.y };
         }
         return null;
+    }
+
+    // ScriptUI hosts report the mouse button differently (button, which,
+    // rightButton, or a bit in buttons), so check every known shape.
+    function isRightClick(e) {
+        if (!e) return false;
+        try {
+            if (e.button === 2 || e.button === "right") return true;
+            if (e.which === 3) return true;
+            if (e.rightButton) return true;
+            if (typeof e.buttons === "number" && (e.buttons & 2)) return true;
+        } catch (err) {}
+        return false;
     }
 
     var surfaceRef = null;
@@ -632,9 +720,13 @@
             "CURVE READOUT\n" +
             "  Click to edit or copy the curve (numbers, cubic-bezier(), a preset name,\n" +
             "  ease-in / ease-out / ease-in-out)\n" +
-            "  Left icon: read the curve from two selected keyframes\n\n" +
+            "  Left icon: read the curve from two selected keyframes\n" +
+            "  Star: filled = this curve is saved. Click to save or remove it\n" +
+            "  (Shift-click overwrites the selected saved preset)\n\n" +
             "PRESET SECTIONS\n" +
-            "  Click the section title for the next section, Shift-click for the previous one", 290);
+            "  Click the section title for the section menu (Shift-click: previous)\n" +
+            "  Right-click a saved preset to delete it\n" +
+            "  Double-click (or Alt-click) a saved preset to rename it", 320);
     }
 
     function confirmDialog(titleText, messageText, okText, cancelText) {
@@ -928,17 +1020,10 @@
             g.strokePath(P.grid);
 
             // Subtle Grey Reference Ease Curve (0.42, 0.00, 0.58, 1.00)
-            var rx1 = gt.mapX(0.42), ry1 = gt.mapY(0.00);
-            var rx2 = gt.mapX(0.58), ry2 = gt.mapY(1.00);
+            var refPts = getReferenceCurvePoints(gt);
             g.newPath();
-            g.moveTo(x0, y0);
-            for (var rs = 1; rs <= 20; rs++) {
-                var rt = rs / 20.0;
-                var rmt = 1.0 - rt;
-                var rpx = rmt*rmt*rmt*x0 + 3*rmt*rmt*rt*rx1 + 3*rmt*rt*rt*rx2 + rt*rt*rt*x3;
-                var rpy = rmt*rmt*rmt*y0 + 3*rmt*rmt*rt*ry1 + 3*rmt*rt*rt*ry2 + rt*rt*rt*y3;
-                g.lineTo(rpx, rpy);
-            }
+            g.moveTo(refPts[0][0], refPts[0][1]);
+            for (var rs = 1; rs < refPts.length; rs++) g.lineTo(refPts[rs][0], refPts[rs][1]);
             g.strokePath(P.refCurve);
 
             // Active Direction Blue Axes
@@ -955,15 +1040,10 @@
             g.strokePath((state.direction === "in") ? P.blueAxis : P.dimAxis);
 
             // Main Thick White Cubic Bezier Curve
+            var mainPts = getMainCurvePoints(gt);
             g.newPath();
             g.moveTo(x0, y0);
-            for (var s = 1; s <= 28; s++) {
-                var t = s / 28.0;
-                var mt = 1.0 - t;
-                var px = mt*mt*mt*x0 + 3*mt*mt*t*x1 + 3*mt*t*t*x2 + t*t*t*x3;
-                var py = mt*mt*mt*y0 + 3*mt*mt*t*y1 + 3*mt*t*t*y2 + t*t*t*y3;
-                g.lineTo(px, py);
-            }
+            for (var s = 0; s < mainPts.length; s++) g.lineTo(mainPts[s][0], mainPts[s][1]);
             g.strokePath(P.whiteCurve);
 
             // Yellow Tangent Lines + Handle Dots
@@ -1034,12 +1114,10 @@
             g.strokePath(P.dimAxis);
 
             g.newPath();
-            for (var tk = 1; tk <= 13; tk++) {
-                var nt = tk / 14.0;
-                var tyVal = evalBezierY(nt, state.x1, state.y1, state.x2, state.y2);
-                var txPos = Math.max(trackL + 2, Math.min(trackR - 2, spanStart + tyVal * spanLen));
-                g.moveTo(txPos, pMidY - 3);
-                g.lineTo(txPos, pMidY + 3);
+            var tickPositions = getOnionTickPositions(spanStart, spanLen, trackL, trackR);
+            for (var tk = 0; tk < tickPositions.length; tk++) {
+                g.moveTo(tickPositions[tk], pMidY - 3);
+                g.lineTo(tickPositions[tk], pMidY + 3);
             }
             g.strokePath(P.tickPen);
 
@@ -1089,9 +1167,10 @@
                 }
             } catch (e) {}
 
-            // Right Vector Star Icon ★
+            // Right Vector Star Icon ★ (filled when the current curve is saved)
             var sx = L.rx + L.rw - 6;
             var sy = rMidY;
+            var starSaved = !!findMatchingCustomPreset();
             g.newPath();
             for (var sp = 0; sp < 10; sp++) {
                 var rad = (sp % 2 === 0) ? 4.8 : 2.0;
@@ -1102,7 +1181,8 @@
                 else g.lineTo(pxStar, pyStar);
             }
             g.closePath();
-            g.fillPath(P.starBrush);
+            if (starSaved) g.fillPath(P.starBrush);
+            else g.strokePath(P.iconMuted);
 
             // -----------------------------------------------------------------
             // 4. BOTTOM ACTION ROW:  <   [Hourglass]   >   |   [   APPLY   ]
@@ -1248,7 +1328,12 @@
 
                     var cellX = L.kx + col * cellW;
                     var cellY = L.ky + row * cellH;
-                    var bSize = Math.max(18, Math.min(cellW - 8, cellH - 14));
+                    // The thumbnail must always fit inside its row, otherwise
+                    // short docks draw thumbnails (and labels) over the next
+                    // row (issue #1). Reserve label space only when a label
+                    // can actually be drawn.
+                    var labelRoom = (cellH >= 28) ? 12 : 2;
+                    var bSize = Math.max(1, Math.min(cellW - 8, cellH - labelRoom));
                     var bx = cellX + (cellW - bSize) * 0.5;
                     var by = cellY + 1;
 
@@ -1271,7 +1356,8 @@
 
                     presetGeom.push({
                         p: p, isSel: (state.activeId === p.id),
-                        cellX: cellX, bx: bx, by: by, bSize: bSize,
+                        cellX: cellX, cellY: cellY, bx: bx, by: by, bSize: bSize,
+                        labelKey: p.id + "|" + p.name + "|" + p.shortName,
                         sx0: sx0, sy0: sy0, sx3: sx3, sy3: sy3,
                         kx1: kx1, ky1: ky1, kx2: kx2, ky2: ky2
                     });
@@ -1343,11 +1429,14 @@
             if (Math.abs(cellW - labelCacheW) > 0.01) { labelCache = {}; labelCacheW = cellW; }
             for (var go = 0; go < presetGeom.length; go++) {
                 var pg7 = presetGeom[go];
+                // No room for a label under the thumbnail: skip it instead of
+                // drawing over the next row.
+                if (pg7.by + pg7.bSize + 12 > pg7.cellY + cellH) continue;
                 var labelStr = pg7.p.name;
                 var labelFace = labelFont;
                 var labelW = 0;
                 try {
-                    var labelKey = pg7.p.id + "|" + pg7.p.name + "|" + pg7.p.shortName;
+                    var labelKey = pg7.labelKey;
                     var fit = labelCache[labelKey];
                     if (!fit) {
                         if (typeof g.measureString === "function") {
@@ -1374,6 +1463,35 @@
                     }
                 } catch (e) {}
             }
+
+            // -----------------------------------------------------------------
+            // 7. SECTION DROPDOWN (drawn last so it covers the preset grid)
+            // -----------------------------------------------------------------
+            if (state.dropdownOpen) {
+                var dd = dropdownRect();
+                g.newPath();
+                g.rectPath(dd.x, dd.y, dd.w, dd.h);
+                g.fillPath(P.bgBrush);
+                g.newPath();
+                g.rectPath(dd.x, dd.y, dd.w, dd.h);
+                g.strokePath(P.border);
+                for (var di = 0; di < LIB_ORDER.length; di++) {
+                    var dlib = LIB_ORDER[di];
+                    var drowY = dd.y + di * dd.rowH;
+                    if (dlib === state.activeLib) {
+                        g.newPath();
+                        g.rectPath(dd.x + 1, drowY + 1, dd.w - 2, dd.rowH - 2);
+                        g.fillPath(P.blueBrush);
+                    }
+                    try {
+                        if (typeof g.drawString === "function") {
+                            var dtitle = (LIB_TITLES[dlib] || dlib) + "  (" + ((LIBRARIES[dlib] || []).length) + ")";
+                            g.drawString(dtitle, dlib === state.activeLib ? P.txtWhite : P.txtMuted,
+                                dd.x + 6, drowY + 3, getFont(9));
+                        }
+                    } catch (ddErr) {}
+                }
+            }
         };
 
         // =====================================================================
@@ -1381,10 +1499,25 @@
         // =====================================================================
         // Double-click a handle to reset it; Alt-click the graph to mirror the curve.
         var lastHandleDown = { mode: null, time: 0 };
+        // Double-click a saved preset card to rename it.
+        var lastGridClick = { idx: -1, time: 0 };
 
         // Small "?" button in the top-right corner of the graph.
         function helpButtonRect() {
             return { x: L.gx + L.gw - 31, y: L.gy + 3, w: 11, h: 11 };
+        }
+
+        // Section picker: a compact menu drawn under the preset header. The
+        // header used to only cycle one section per click, so reaching
+        // "user saved" meant clicking nine times (issue #3).
+        function dropdownRect() {
+            var rowH = 17;
+            var rows = LIB_ORDER.length;
+            var w = Math.min(Math.max(120, L.hw - 40), 190);
+            var x = L.hx;
+            var y = L.hy + L.hh;
+            if (y + rows * rowH > L.H - 2) y = Math.max(2, L.H - rows * rowH - 2);
+            return { x: x, y: y, w: w, h: rows * rowH, rowH: rowH, rows: rows };
         }
 
         function resetHandle(which) {
@@ -1403,8 +1536,25 @@
             surface.notify("onDraw");
         }
 
-        function onPointerDown(lx, ly, shiftKey, altKey) {
+        function onPointerDown(lx, ly, shiftKey, altKey, rightClick) {
             updateLayout(surface.size.width, surface.size.height);
+
+            // 0a. Section dropdown is modal while open: a click either picks a
+            // section or dismisses the menu, never falls through to the grid.
+            if (state.dropdownOpen) {
+                var dd = dropdownRect();
+                if (lx >= dd.x && lx <= dd.x + dd.w && ly >= dd.y && ly <= dd.y + dd.h) {
+                    var drow = Math.floor((ly - dd.y) / dd.rowH);
+                    if (drow >= 0 && drow < LIB_ORDER.length) {
+                        state.activeLib = LIB_ORDER[drow];
+                        state.activeId = null;
+                        saveUiSettings();
+                    }
+                }
+                state.dropdownOpen = false;
+                surface.notify("onDraw");
+                return;
+            }
 
             // 0. Help "?" button (a handle sitting under it still wins)
             var hbtn = helpButtonRect();
@@ -1480,7 +1630,15 @@
                     return;
                 }
                 if (lx >= L.rx + L.rw - 18) {
-                    saveCurrentToCustom(shiftKey);
+                    // The star is a toggle: filled means the current curve is
+                    // already saved, so clicking it removes that preset.
+                    if (shiftKey) {
+                        saveCurrentToCustom(true);
+                    } else {
+                        var starMatch = findMatchingCustomPreset();
+                        if (starMatch) deleteCustomPreset(starMatch);
+                        else saveCurrentToCustom(false);
+                    }
                     return;
                 }
                 if (shiftKey) { showShortcutHelp(); return; }
@@ -1537,12 +1695,19 @@
             if (lx >= L.hx && lx <= L.hx + L.hw && ly >= L.hy && ly <= L.hy + L.hh) {
                 var dropW = L.hw - 48;
                 if (lx <= L.hx + dropW) {
-                    var libIdx = 0;
-                    for (var li = 0; li < LIB_ORDER.length; li++) {
-                        if (LIB_ORDER[li] === state.activeLib) { libIdx = li; break; }
+                    if (shiftKey) {
+                        // Shift-click keeps the old quick "previous section".
+                        var libIdx = 0;
+                        for (var li = 0; li < LIB_ORDER.length; li++) {
+                            if (LIB_ORDER[li] === state.activeLib) { libIdx = li; break; }
+                        }
+                        state.activeLib = LIB_ORDER[(libIdx + LIB_ORDER.length - 1) % LIB_ORDER.length];
+                        state.activeId = null;
+                        saveUiSettings();
+                    } else {
+                        // Plain click (or the chevron) opens the section menu.
+                        state.dropdownOpen = !state.dropdownOpen;
                     }
-                    state.activeLib = LIB_ORDER[(libIdx + (shiftKey ? LIB_ORDER.length - 1 : 1)) % LIB_ORDER.length];
-                    saveUiSettings();
                 } else if (lx <= L.hx + dropW + 17) {
                     saveCurrentToCustom(shiftKey);
                     return;
@@ -1568,6 +1733,26 @@
                     var list = LIBRARIES[state.activeLib] || [];
                     if (idx >= 0 && idx < list.length) {
                         var item = list[idx];
+                        var isCustomItem = (state.activeLib === "custom");
+
+                        // Right-click a saved preset to delete it (issue #2).
+                        if (rightClick) {
+                            if (isCustomItem && confirmDialog("Delete Preset",
+                                'Delete "' + item.name + '" from your saved presets?', "Delete", "Cancel")) {
+                                deleteCustomPreset(item);
+                            }
+                            return;
+                        }
+
+                        // Double-click a saved preset to rename it (issue #3).
+                        var clickNow = Date.now();
+                        if (isCustomItem && lastGridClick.idx === idx && clickNow - lastGridClick.time < 350) {
+                            lastGridClick.idx = -1;
+                            renameCustomPreset(item);
+                            return;
+                        }
+                        lastGridClick = { idx: isCustomItem ? idx : -1, time: clickNow };
+
                         state.x1 = item.c[0];
                         state.y1 = item.c[1];
                         state.x2 = item.c[2];
@@ -1581,7 +1766,7 @@
                         state.previewStopAt = Date.now() + (1 - startT) * state.previewDuration + 240;
                         if (previewTicker) previewTicker.start();
                         surface.notify("onDraw");
-                        if (altKey && state.activeLib === "custom") renameCustomPreset(item);
+                        if (altKey && isCustomItem) renameCustomPreset(item);
                     }
                 }
             }
@@ -1640,14 +1825,30 @@
         }
 
         try {
+            // A right-click can arrive as a mousedown with button=2 or as its
+            // own "rightclick" event depending on the host; debounce so a host
+            // that sends both does not delete twice.
+            var lastRightClickAt = 0;
+            var fireRightClick = function (pt, e) {
+                if (!pt) return;
+                var t = Date.now();
+                if (t - lastRightClickAt < 150) return;
+                lastRightClickAt = t;
+                onPointerDown(pt.x, pt.y, !!e.shiftKey, !!e.altKey, true);
+            };
             surface.addEventListener("mousedown", function (e) {
                 var pt = getDirectCanvasXY(e);
-                if (pt) onPointerDown(pt.x, pt.y, !!e.shiftKey, !!e.altKey);
+                if (!pt) return;
+                if (isRightClick(e)) { fireRightClick(pt, e); return; }
+                onPointerDown(pt.x, pt.y, !!e.shiftKey, !!e.altKey, false);
             });
             surface.addEventListener("mousemove", function (e) {
                 var pt = getDirectCanvasXY(e);
                 if (pt) onPointerMove(pt.x, pt.y, !!e.shiftKey);
             });
+            try {
+                surface.addEventListener("rightclick", function (e) { fireRightClick(getDirectCanvasXY(e), e); });
+            } catch (rightClickError) {}
             function endDrag() { state.draggingMode = null; }
             surface.addEventListener("mouseup", endDrag);
             // Releasing outside the panel must also end the drag, otherwise the
@@ -1735,23 +1936,43 @@
             warnIfNotStored(saved);
         }
 
-        function deleteSelectedCustom() {
-            if (state.activeLib !== "custom" || !state.activeId) return;
+        function findMatchingCustomPreset() {
+            for (var i = 0; i < LIBRARIES.custom.length; i++) {
+                var c = LIBRARIES.custom[i].c;
+                if (Math.abs(c[0] - state.x1) < 0.005 && Math.abs(c[1] - state.y1) < 0.005 &&
+                    Math.abs(c[2] - state.x2) < 0.005 && Math.abs(c[3] - state.y2) < 0.005) {
+                    return LIBRARIES.custom[i];
+                }
+            }
+            return null;
+        }
+
+        function deleteCustomPreset(item) {
+            if (!item) return;
             var nextList = [];
             for (var i = 0; i < LIBRARIES.custom.length; i++) {
-                if (LIBRARIES.custom[i].id !== state.activeId) nextList.push(LIBRARIES.custom[i]);
+                if (LIBRARIES.custom[i].id !== item.id) nextList.push(LIBRARIES.custom[i]);
             }
             LIBRARIES.custom = nextList;
             persistCustomPresets();
-            if (nextList.length > 0) {
-                state.activeId = nextList[0].id;
-                state.x1 = nextList[0].c[0]; state.y1 = nextList[0].c[1];
-                state.x2 = nextList[0].c[2]; state.y2 = nextList[0].c[3];
-            } else {
-                state.activeId = null;
-                state.x1 = 0.42; state.y1 = 0.00; state.x2 = 0.58; state.y2 = 1.00;
+            if (state.activeId === item.id) {
+                if (nextList.length > 0) {
+                    state.activeId = nextList[0].id;
+                    state.x1 = nextList[0].c[0]; state.y1 = nextList[0].c[1];
+                    state.x2 = nextList[0].c[2]; state.y2 = nextList[0].c[3];
+                } else {
+                    state.activeId = null;
+                    state.x1 = 0.42; state.y1 = 0.00; state.x2 = 0.58; state.y2 = 1.00;
+                }
             }
             surface.notify("onDraw");
+        }
+
+        function deleteSelectedCustom() {
+            if (state.activeLib !== "custom" || !state.activeId) return;
+            for (var i = 0; i < LIBRARIES.custom.length; i++) {
+                if (LIBRARIES.custom[i].id === state.activeId) { deleteCustomPreset(LIBRARIES.custom[i]); return; }
+            }
         }
 
         // Helpers matching EffectCraft's documented Ease Presets semantics.
