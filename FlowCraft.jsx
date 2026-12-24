@@ -208,6 +208,7 @@
         animStart: Date.now() - 450,
         applyFlashUntil: 0,      // brief pressed state on the APPLY button
         draggingMode: null,      // "h1" | "h2" | "scrub" | "divider" | "scrollbar" | null
+        dragOffsetX: 0, dragOffsetY: 0,
         dropdownOpen: false,     // section picker menu under the preset header
         dividerRatio: 0.51,
         presetScrollRow: 0,
@@ -1662,7 +1663,12 @@
                 if(state.graphMode==="speed"){
                     var shHit=normalizeSpeedHandles(),b1x=gt.mapX(0)+7,b1y=gt.mapY(shHit.outSpeed),b2x=gt.mapX(1)-7,b2y=gt.mapY(shHit.inSpeed);
                     var bd1=(lx-b1x)*(lx-b1x)+(ly-b1y)*(ly-b1y),bd2=(lx-b2x)*(lx-b2x)+(ly-b2y)*(ly-b2y);
-                    if(bd1<=25||bd2<=25){state.draggingMode=(bd1<=bd2)?"s1":"s2";onPointerMove(lx,ly,shiftKey);return;}
+                    if(bd1<=25||bd2<=25){
+                        state.draggingMode=(bd1<=bd2)?"s1":"s2";
+                        var squareX=(bd1<=bd2)?b1x:b2x,squareY=(bd1<=bd2)?b1y:b2y;
+                        state.dragOffsetX=lx-squareX;state.dragOffsetY=ly-squareY;
+                        return;
+                    }
                     // In Speed mode, only the yellow endpoint circles control
                     // horizontal influence. The connecting line is visual only;
                     // clicking it or elsewhere in the graph must not grab a handle.
@@ -1675,7 +1681,10 @@
                             lastHandleDown.mode=null;resetHandle(circleWhich);return;
                         }
                         lastHandleDown.mode=circleWhich;lastHandleDown.time=circleDownTime;
-                        state.draggingMode=circleWhich;onPointerMove(lx,ly,shiftKey);return;
+                        state.draggingMode=circleWhich;
+                        state.dragOffsetX=lx-(circleWhich==="h1"?x1:x2);
+                        state.dragOffsetY=ly-(circleWhich==="h1"?y1:y2);
+                        return;
                     }
                     return;
                 }
@@ -1921,6 +1930,11 @@
             }
 
             var gt = activeGraphTransform();
+            // Keep the grabbed point under the pointer so a click near a
+            // handle endpoint never snaps the circle to the click location.
+            if(state.graphMode==="speed"&&(state.draggingMode==="h1"||state.draggingMode==="h2"||state.draggingMode==="s1"||state.draggingMode==="s2")){
+                lx-=state.dragOffsetX;ly-=state.dragOffsetY;
+            }
             var nx = gt.unmapX(lx);
             var ny = gt.unmapY(ly);
             if(!isFinite(nx)||!isFinite(ny)){flowCraftWriteLog("pointer:non-finite",null,"x="+lx+" y="+ly+" nx="+nx+" ny="+ny);return;}
