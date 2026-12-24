@@ -957,9 +957,9 @@
                     var brandFont = getFont(10);
                     var creditFont = getFont(8);
                     g.drawString("FlowCraft", P.txtWhite, L.gx + 8, 9, brandFont);
-                    if (L.gw > 140) {
+                    if (L.gw > 270) {
                         var credit = "by just_anshh";
-                        g.drawString(credit, P.txtMuted, L.gx + 90, 11, creditFont);
+                        g.drawString(credit, P.txtMuted, L.gx + 155, 11, creditFont);
                     }
                 }
             } catch (brandError) {}
@@ -981,23 +981,23 @@
             }
 
             if(state.graphMode==="speed"){
-            normalizeSpeedHandles();
-            var x0=gt.mapX(0),y0=gt.mapY(1),x3=gt.mapX(1),y3=gt.mapY(1);
-            var sx1=state.speedHandles.outInfluence/100,sy1=state.speedHandles.outSpeed,sx2=1-state.speedHandles.inInfluence/100,sy2=state.speedHandles.inSpeed;
-            var x1=gt.mapX(sx1),y1=gt.mapY(sy1),x2=gt.mapX(sx2),y2=gt.mapY(sy2);
+            var sh=normalizeSpeedHandles(),sx1=sh.outInfluence/100,sx2=1-sh.inInfluence/100;
+            var baseY=gt.mapY(0),startY=gt.mapY(sh.outSpeed),endY=gt.mapY(sh.inSpeed);
             strokeRect(g,L.gx,L.gy,L.gw,L.gh,P.border);g.newPath();
             for(var gi=1;gi<=3;gi++){var vx=gt.mapX(gi*.25);g.moveTo(vx,L.gy+8);g.lineTo(vx,L.gy+L.gh-8);
-                var val=gt.minVal+(gt.maxVal-gt.minVal)*gi/4,hy=gt.mapY(val);g.moveTo(L.gx+8,hy);g.lineTo(L.gx+L.gw-8,hy);}g.strokePath(P.grid);
-            var by=gt.mapY(1);g.newPath();g.moveTo(gt.mapX(0),by);g.lineTo(gt.mapX(1),by);g.strokePath(P.blueAxis);
-            var pts=[];for(var st=1;st<=36;st++){var t=st/36,m=1-t;pts.push([m*m*m*x0+3*m*m*t*x1+3*m*t*t*x2+t*t*t*x3,m*m*m*y0+3*m*m*t*y1+3*m*t*t*y2+t*t*t*y3]);}
-            g.newPath();g.moveTo(x0,y0);for(var pi=0;pi<pts.length;pi++)g.lineTo(pts[pi][0],pts[pi][1]);g.strokePath(P.whiteCurve);
-            g.newPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.moveTo(x3,y3);g.lineTo(x2,y2);g.strokePath(P.yellowLine);
-            g.newPath();g.ellipsePath(x0-1.5,y0-1.5,3,3);g.ellipsePath(x3-1.5,y3-1.5,3,3);g.strokePath(P.yellowCap);
-            g.newPath();g.ellipsePath(x1-3,y1-3,6,6);g.ellipsePath(x2-3,y2-3,6,6);g.strokePath(P.yellowDot);
-            var py=gt.mapY(evalBezierY(state.previewT,sx1,sy1,sx2,sy2)),px=gt.mapX(state.previewT);g.newPath();g.ellipsePath(px-2.5,py-2.5,5,5);g.strokePath(P.blueDot);
-            try{g.drawString("1.0",P.txtMuted,L.gx+L.gw-27,by-5,getFont(8));}catch(te){}
+                var val=gt.minVal+(gt.maxVal-gt.minVal)*gi/4,hy=gt.mapY(val);g.moveTo(L.gx+8,hy);g.lineTo(L.gx+L.gw-8,hy);}
+            g.strokePath(P.grid);
+            g.newPath();g.moveTo(gt.mapX(0),baseY);g.lineTo(gt.mapX(1),baseY);g.strokePath(P.blueAxis);
+            var pts=[];for(var st=0;st<=64;st++){var progress=st/64;pts.push([gt.mapX(progress),gt.mapY(speedAtProgress(progress))]);}
+            g.newPath();g.moveTo(pts[0][0],pts[0][1]);for(var pi=1;pi<pts.length;pi++)g.lineTo(pts[pi][0],pts[pi][1]);g.strokePath(P.whiteCurve);
+            var hx1=gt.mapX(sx1),hy1=gt.mapY(sh.outSpeed),hx2=gt.mapX(sx2),hy2=gt.mapY(sh.inSpeed);
+            g.newPath();g.moveTo(gt.mapX(0),startY);g.lineTo(hx1,hy1);g.moveTo(gt.mapX(1),endY);g.lineTo(hx2,hy2);g.strokePath(P.yellowLine);
+            g.newPath();g.ellipsePath(gt.mapX(0)-1.5,startY-1.5,3,3);g.ellipsePath(gt.mapX(1)-1.5,endY-1.5,3,3);g.strokePath(P.yellowCap);
+            g.newPath();g.ellipsePath(hx1-3,hy1-3,6,6);g.ellipsePath(hx2-3,hy2-3,6,6);g.strokePath(P.yellowDot);
+            var py=gt.mapY(speedAtProgress(state.previewT)),px=gt.mapX(state.previewT);g.newPath();g.ellipsePath(px-2.5,py-2.5,5,5);g.strokePath(P.blueDot);
+            try{g.drawString("0",P.txtMuted,L.gx+L.gw-18,baseY-5,getFont(8));}catch(te){}
             }else{
-            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);
+            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);
             var x3 = gt.mapX(1.0), y3 = gt.mapY(1.0);
             var x1 = gt.mapX(state.x1), y1 = gt.mapY(state.y1);
             var x2 = gt.mapX(state.x2), y2 = gt.mapY(state.y2);
@@ -1075,7 +1075,7 @@
             }
             // Keep the Value/Speed selector visible in both graph modes.
             try {
-                var tx=L.gx+7, ty=L.gy+3;
+                var tx=L.gx+68, ty=L.gy+3;
                 strokeRect(g,tx,ty,38,14,state.graphMode==="value"?P.blueAxis:P.border);
                 strokeRect(g,tx+40,ty,38,14,state.graphMode==="speed"?P.blueAxis:P.border);
                 g.drawString("Value",P.txtWhite,tx+6,ty+2,getFont(8));
@@ -1582,7 +1582,7 @@
             }
 
             // 0. Help "?" button (a handle sitting under it still wins)
-            var tabY=L.gy+3,tabX=L.gx+7;
+            var tabY=L.gy+3,tabX=L.gx+68;
             if(ly>=tabY-2&&ly<=tabY+17&&lx>=tabX&&lx<=tabX+78){var nm=lx<tabX+39?"value":"speed";if(nm!==state.graphMode){if(nm==="speed"&&!state.speedEdited)syncSpeedFromValue();if(nm==="value"&&!state.valueEdited)syncValueFromSpeed();state.graphMode=nm;surface.notify("onDraw");}return;}
             var hbtn = helpButtonRect();
             if (lx >= hbtn.x - 3 && lx <= hbtn.x + hbtn.w + 3 && ly >= hbtn.y - 3 && ly <= hbtn.y + hbtn.h + 3) {
