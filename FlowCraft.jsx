@@ -506,7 +506,7 @@
         if(Math.abs(dx)<.00001){if(x<=.0001)slope=state.speedHandles.outSpeed;else if(x>=.9999)slope=state.speedHandles.inSpeed;else slope=0;}else slope=dy/dx;
         return Math.max(0,Math.min(12,finiteNumber(slope,0)));
     }
-    function getSpeedGraphRange(){return {min:0,max:3.0};}
+    function getSpeedGraphRange(){return {min:0,max:2.5};}
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
     function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=hi-lo;
         function mapX(x){return L.gx+8+Math.max(0,Math.min(1,finiteNumber(x,0)))*(L.gw-16);}
