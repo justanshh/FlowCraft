@@ -491,9 +491,10 @@
         outSpeed:Math.max(-12,Math.min(12,state.x1>e?state.y1/state.x1:0)),
         inInfluence:Math.max(.1,Math.min(100,(1-state.x2)*100)),
         inSpeed:Math.max(-12,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};}
-    function syncValueFromSpeed(){var h=normalizeSpeedHandles();state.x1=Math.max(.001,Math.min(1,h.outInfluence/100));
-        state.y1=Math.max(-.65,Math.min(1.65,state.x1*h.outSpeed));state.x2=Math.max(0,Math.min(.999,1-h.inInfluence/100));
-        state.y2=Math.max(-.65,Math.min(1.65,1-(1-state.x2)*h.inSpeed));}
+    function syncValueFromSpeed(){var h=normalizeSpeedHandles(),outSpan=Math.max(.001,h.outInfluence/100),inSpan=Math.max(.001,h.inInfluence/100);
+        h.outSpeed=Math.max(-.65/outSpan,Math.min(1.65/outSpan,h.outSpeed));
+        h.inSpeed=Math.max(-.65/inSpan,Math.min(1.65/inSpan,h.inSpeed));
+        state.x1=outSpan;state.y1=outSpan*h.outSpeed;state.x2=1-inSpan;state.y2=1-inSpan*h.inSpeed;}
     function syncUneditedCounterpart(m){if(m==="value"&&!state.speedEdited)syncSpeedFromValue();if(m==="speed"&&!state.valueEdited)syncValueFromSpeed();}
     function speedAtProgress(progress){
         var x=Math.max(0,Math.min(1,finiteNumber(progress,0))),t=solveTForX(x,state.x1,state.x2);
@@ -1905,8 +1906,8 @@
             if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
                 if(state.draggingMode==="h1"&&nx===sh.outInfluence/100&&ny===sh.outSpeed)return;
                 if(state.draggingMode==="h2"&&nx===1-sh.inInfluence/100&&ny===sh.inSpeed)return;
-                if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-4,Math.min(4,ny));}
-                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(-4,Math.min(4,ny));}
+                if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-12,Math.min(12,ny));}
+                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(-12,Math.min(12,ny));}
                 state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{if(state.draggingMode==="h1"&&nx===state.x1&&ny===state.y1)return;
                 if(state.draggingMode==="h2"&&nx===state.x2&&ny===state.y2)return;
