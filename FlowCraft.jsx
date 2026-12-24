@@ -482,7 +482,7 @@
     }
     flowCraftWriteLog("startup",null,"diagnostic logging enabled");
     function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
-    function normalizeSpeedHandles(preferred){var h=state.speedHandles||{},oi=Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),ii=Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42)));if(oi+ii>100){if(preferred==="h2")oi=100-ii;else ii=100-oi;}state.speedHandles={
+    function normalizeSpeedHandles(){var h=state.speedHandles||{},oi=Math.max(.1,Math.min(50,finiteNumber(h.outInfluence,42))),ii=Math.max(.1,Math.min(50,finiteNumber(h.inInfluence,42)));state.speedHandles={
         outInfluence:oi,
         outSpeed:Math.max(0,Math.min(12,finiteNumber(h.outSpeed,0))),
         inInfluence:ii,
@@ -1945,11 +1945,11 @@
 
             // Cursor past the clamp limits yields the same value as last event:
             // nothing to redraw, so don't queue another full repaint.
-            if(state.graphMode==="speed"){var sh=normalizeSpeedHandles(state.draggingMode);
+            if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
                 if(state.draggingMode==="s1"){sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
                 else if(state.draggingMode==="s2"){sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
-                else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100-sh.inInfluence,nx*100));sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
-                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100-sh.outInfluence,(1-nx)*100));sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
+                else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(50,nx*100));sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
+                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(50,(1-nx)*100));sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
                 state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{if(state.draggingMode==="h1"&&nx===state.x1&&ny===state.y1)return;
                 if(state.draggingMode==="h2"&&nx===state.x2&&ny===state.y2)return;
