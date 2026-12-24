@@ -988,10 +988,7 @@
             g.newPath();g.ellipsePath(x0-1.5,y0-1.5,3,3);g.ellipsePath(x3-1.5,y3-1.5,3,3);g.strokePath(P.yellowCap);
             g.newPath();g.ellipsePath(x1-3,y1-3,6,6);g.ellipsePath(x2-3,y2-3,6,6);g.strokePath(P.yellowDot);
             var py=gt.mapY(evalBezierY(state.previewT,sx1,sy1,sx2,sy2)),px=gt.mapX(state.previewT);g.newPath();g.ellipsePath(px-2.5,py-2.5,5,5);g.strokePath(P.blueDot);
-            try{var tx=L.gx+7,ty=L.gy+3;strokeRect(g,tx,ty,38,14,state.graphMode==="value"?P.blueAxis:P.border);
-                strokeRect(g,tx+40,ty,38,14,state.graphMode==="speed"?P.blueAxis:P.border);
-                g.drawString("Value",P.txtWhite,tx+6,ty+2,getFont(8));g.drawString("Speed",P.txtWhite,tx+45,ty+2,getFont(8));
-                g.drawString("1.0",P.txtMuted,L.gx+L.gw-27,by-5,getFont(8));}catch(te){}
+            try{g.drawString("1.0",P.txtMuted,L.gx+L.gw-27,by-5,getFont(8));}catch(te){}
             }else{
             var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);
             var x3 = gt.mapX(1.0), y3 = gt.mapY(1.0);
@@ -1069,6 +1066,14 @@
             g.strokePath(P.blueDot);
 
             }
+            // Keep the Value/Speed selector visible in both graph modes.
+            try {
+                var tx=L.gx+7, ty=L.gy+3;
+                strokeRect(g,tx,ty,38,14,state.graphMode==="value"?P.blueAxis:P.border);
+                strokeRect(g,tx+40,ty,38,14,state.graphMode==="speed"?P.blueAxis:P.border);
+                g.drawString("Value",P.txtWhite,tx+6,ty+2,getFont(8));
+                g.drawString("Speed",P.txtWhite,tx+45,ty+2,getFont(8));
+            } catch(tabError) {}
             // Help "?" button
             var helpBtn = helpButtonRect();
             g.newPath();
@@ -1560,6 +1565,7 @@
                     if (drow >= 0 && drow < LIB_ORDER.length) {
                         state.activeLib = LIB_ORDER[drow];
                         state.activeId = null;
+                        state.presetScrollRow = 0;
                         saveUiSettings();
                     }
                 }
@@ -1574,8 +1580,12 @@
             var hbtn = helpButtonRect();
             if (lx >= hbtn.x - 3 && lx <= hbtn.x + hbtn.w + 3 && ly >= hbtn.y - 3 && ly <= hbtn.y + hbtn.h + 3) {
                 var gtH = activeGraphTransform();
-                var dxA = lx - gtH.mapX(state.x1), dyA = ly - gtH.mapY(state.y1);
-                var dxB = lx - gtH.mapX(state.x2), dyB = ly - gtH.mapY(state.y2);
+                var haX=state.graphMode==="speed"?state.speedHandles.outInfluence/100:state.x1;
+                var haY=state.graphMode==="speed"?state.speedHandles.outSpeed:state.y1;
+                var hbX=state.graphMode==="speed"?1-state.speedHandles.inInfluence/100:state.x2;
+                var hbY=state.graphMode==="speed"?state.speedHandles.inSpeed:state.y2;
+                var dxA = lx - gtH.mapX(haX), dyA = ly - gtH.mapY(haY);
+                var dxB = lx - gtH.mapX(hbX), dyB = ly - gtH.mapY(hbY);
                 if (dxA * dxA + dyA * dyA > 196 && dxB * dxB + dyB * dyB > 196) {
                     showShortcutHelp();
                     return;
@@ -1733,6 +1743,7 @@
                         }
                         state.activeLib = LIB_ORDER[(libIdx + LIB_ORDER.length - 1) % LIB_ORDER.length];
                         state.activeId = null;
+                        state.presetScrollRow = 0;
                         saveUiSettings();
                     } else {
                         // Plain click (or the chevron) opens the section menu.
@@ -1933,6 +1944,15 @@
             }
         }
 
+        function currentValueCurve() {
+            if (state.graphMode !== "speed") return [state.x1,state.y1,state.x2,state.y2];
+            var x1=Math.max(.001,Math.min(1,state.speedHandles.outInfluence/100));
+            var x2=Math.max(0,Math.min(.999,1-state.speedHandles.inInfluence/100));
+            var y1=Math.max(-.65,Math.min(1.65,x1*state.speedHandles.outSpeed));
+            var y2=Math.max(-.65,Math.min(1.65,1-(1-x2)*state.speedHandles.inSpeed));
+            return [x1,y1,x2,y2];
+        }
+
         function overwriteActiveCustom() {
             var target = null;
             if (state.activeLib === "custom" && state.activeId) {
@@ -1944,9 +1964,10 @@
                 showNotice("Overwrite Preset", "Select a custom preset first, then Shift-click the star to overwrite it with the current curve.");
                 return;
             }
+            var curve=currentValueCurve();
             target.c = [
-                Number(state.x1.toFixed(4)), Number(state.y1.toFixed(4)),
-                Number(state.x2.toFixed(4)), Number(state.y2.toFixed(4))
+                Number(curve[0].toFixed(4)), Number(curve[1].toFixed(4)),
+                Number(curve[2].toFixed(4)), Number(curve[3].toFixed(4))
             ];
             warnIfNotStored(persistCustomPresets());
             surface.notify("onDraw");
@@ -1977,26 +1998,28 @@
                 id: "custom_" + Date.now(),
                 name: "custom" + num,
                 shortName: "cust" + num,
-                c: [
-                    Number(state.x1.toFixed(4)),
-                    Number(state.y1.toFixed(4)),
-                    Number(state.x2.toFixed(4)),
-                    Number(state.y2.toFixed(4))
-                ]
+                c: (function(){var curve=currentValueCurve();return [
+                    Number(curve[0].toFixed(4)),
+                    Number(curve[1].toFixed(4)),
+                    Number(curve[2].toFixed(4)),
+                    Number(curve[3].toFixed(4))
+                ];})()
             };
             LIBRARIES.custom.push(preset);
             var saved = persistCustomPresets();
             state.activeLib = "custom";
+            state.presetScrollRow = 0;
             state.activeId = preset.id;
             surface.notify("onDraw");
             warnIfNotStored(saved);
         }
 
         function findMatchingCustomPreset() {
+            var curve=currentValueCurve();
             for (var i = 0; i < LIBRARIES.custom.length; i++) {
                 var c = LIBRARIES.custom[i].c;
-                if (Math.abs(c[0] - state.x1) < 0.005 && Math.abs(c[1] - state.y1) < 0.005 &&
-                    Math.abs(c[2] - state.x2) < 0.005 && Math.abs(c[3] - state.y2) < 0.005) {
+                if (Math.abs(c[0] - curve[0]) < 0.005 && Math.abs(c[1] - curve[1]) < 0.005 &&
+                    Math.abs(c[2] - curve[2]) < 0.005 && Math.abs(c[3] - curve[3]) < 0.005) {
                     return LIBRARIES.custom[i];
                 }
             }
@@ -2162,13 +2185,13 @@
 
         // Names of selected properties whose value range would clip this curve's overshoot.
         function findClippedProperties(keyed) {
-            var lo = 0, hi = 1, names = [];
+            var lo = 0, hi = 1, names = [], curve=currentValueCurve();
             // A cubic bezier's y is a convex combination of its four control
             // points. If both handles sit inside [0, 1], the curve cannot
             // overshoot, so skip the 101-sample solve entirely.
-            if (state.y1 >= 0 && state.y1 <= 1 && state.y2 >= 0 && state.y2 <= 1) return names;
+            if (curve[1] >= 0 && curve[1] <= 1 && curve[3] >= 0 && curve[3] <= 1) return names;
             for (var s = 0; s <= 100; s++) {
-                var y = evalBezierY(s / 100, state.x1, state.y1, state.x2, state.y2);
+                var y = evalBezierY(s / 100, curve[0], curve[1], curve[2], curve[3]);
                 if (y < lo) lo = y;
                 if (y > hi) hi = y;
             }
