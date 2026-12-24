@@ -211,7 +211,7 @@
         dropdownOpen: false,     // section picker menu under the preset header
         dividerRatio: 0.51,
         presetScrollRow: 0,
-        graphMode: "value", speedHandles: {outInfluence:42,outSpeed:0,inInfluence:42,inSpeed:0},
+        graphMode: "value", speedHandles: {outInfluence:42,outSpeed:0,inInfluence:42,inSpeed:0,outHandleY:0,inHandleY:0},
         speedEdited:false,valueEdited:false
     };
 
@@ -485,12 +485,15 @@
         outInfluence:Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),
         outSpeed:Math.max(-12,Math.min(12,finiteNumber(h.outSpeed,0))),
         inInfluence:Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42))),
-        inSpeed:Math.max(-12,Math.min(12,finiteNumber(h.inSpeed,0)))};return state.speedHandles;}
+        inSpeed:Math.max(-12,Math.min(12,finiteNumber(h.inSpeed,0))),
+        outHandleY:Math.max(-12,Math.min(12,finiteNumber(h.outHandleY,finiteNumber(h.outSpeed,0)))),
+        inHandleY:Math.max(-12,Math.min(12,finiteNumber(h.inHandleY,finiteNumber(h.inSpeed,0))))};return state.speedHandles;}
     function syncSpeedFromValue(){var e=.000001;state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,state.x1*100)),
         outSpeed:Math.max(-12,Math.min(12,state.x1>e?state.y1/state.x1:0)),
         inInfluence:Math.max(.1,Math.min(100,(1-state.x2)*100)),
-        inSpeed:Math.max(-12,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};}
+        inSpeed:Math.max(-12,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};
+        state.speedHandles.outHandleY=state.speedHandles.outSpeed;state.speedHandles.inHandleY=state.speedHandles.inSpeed;}
     function syncValueFromSpeed(){var h=normalizeSpeedHandles(),outSpan=Math.max(.001,h.outInfluence/100),inSpan=Math.max(.001,h.inInfluence/100);
         h.outSpeed=Math.max(-.65/outSpan,Math.min(1.65/outSpan,h.outSpeed));
         h.inSpeed=Math.max(-.65/inSpan,Math.min(1.65/inSpan,h.inSpeed));
@@ -1017,10 +1020,12 @@
             var linearY=gt.mapY(1);g.newPath();g.moveTo(L.gx+8,linearY);g.lineTo(L.gx+L.gw-8,linearY);g.strokePath(P.dimAxis);
             var pts=[];for(var st=0;st<=64;st++){var progress=st/64;pts.push([gt.mapX(progress),gt.mapY(speedAtProgress(progress))]);}
             g.newPath();g.moveTo(pts[0][0],pts[0][1]);for(var pi=1;pi<pts.length;pi++)g.lineTo(pts[pi][0],pts[pi][1]);g.strokePath(P.whiteCurve);
-            var hx1=gt.mapX(sx1),hy1=gt.mapY(sh.outSpeed),hx2=gt.mapX(sx2),hy2=gt.mapY(sh.inSpeed);
+            var hx1=gt.mapX(sx1),hy1=gt.mapY(sh.outHandleY),hx2=gt.mapX(sx2),hy2=gt.mapY(sh.inHandleY);
+            var bx1=hx1-9,by1=gt.mapY(sh.outSpeed),bx2=hx2+9,by2=gt.mapY(sh.inSpeed);
             g.newPath();g.moveTo(gt.mapX(0),startY);g.lineTo(hx1,hy1);g.moveTo(gt.mapX(1),endY);g.lineTo(hx2,hy2);g.strokePath(P.yellowLine);
             g.newPath();g.ellipsePath(gt.mapX(0)-1.5,startY-1.5,3,3);g.ellipsePath(gt.mapX(1)-1.5,endY-1.5,3,3);g.strokePath(P.yellowCap);
             g.newPath();g.ellipsePath(hx1-3,hy1-3,6,6);g.ellipsePath(hx2-3,hy2-3,6,6);g.strokePath(P.yellowDot);
+            strokeRect(g,bx1-3,by1-3,6,6,P.blueAxis);strokeRect(g,bx2-3,by2-3,6,6,P.blueAxis);
             var py=gt.mapY(speedAtProgress(state.previewT)),px=gt.mapX(state.previewT);g.newPath();g.ellipsePath(px-2.5,py-2.5,5,5);g.strokePath(P.blueDot);
             try{g.drawString("0",P.txtMuted,L.gx+L.gw-18,baseY-5,getFont(8));}catch(te){}
             }else{
@@ -1574,8 +1579,8 @@
         }
 
         function resetHandle(which) {
-            if(state.graphMode==="speed"){if(which==="h1"){state.speedHandles.outInfluence=33.33;state.speedHandles.outSpeed=1;}
-                else{state.speedHandles.inInfluence=33.33;state.speedHandles.inSpeed=1;}state.speedEdited=true;syncUneditedCounterpart("speed");
+            if(state.graphMode==="speed"){if(which==="h1"){state.speedHandles.outInfluence=33.33;state.speedHandles.outSpeed=1;state.speedHandles.outHandleY=1;}
+                else{state.speedHandles.inInfluence=33.33;state.speedHandles.inSpeed=1;state.speedHandles.inHandleY=1;}state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{if(which==="h1"){state.x1=.3333;state.y1=.3333;}else{state.x2=.6667;state.y2=.6667;}
                 state.valueEdited=true;syncUneditedCounterpart("value");}
             state.activeId = null;
@@ -1584,9 +1589,9 @@
         }
 
         function mirrorCurve() {
-            if(state.graphMode==="speed"){var oi=state.speedHandles.outInfluence,os=state.speedHandles.outSpeed;
-                state.speedHandles.outInfluence=state.speedHandles.inInfluence;state.speedHandles.outSpeed=state.speedHandles.inSpeed;
-                state.speedHandles.inInfluence=oi;state.speedHandles.inSpeed=os;state.speedEdited=true;syncUneditedCounterpart("speed");
+            if(state.graphMode==="speed"){var oi=state.speedHandles.outInfluence,os=state.speedHandles.outSpeed,oy=state.speedHandles.outHandleY;
+                state.speedHandles.outInfluence=state.speedHandles.inInfluence;state.speedHandles.outSpeed=state.speedHandles.inSpeed;state.speedHandles.outHandleY=state.speedHandles.inHandleY;
+                state.speedHandles.inInfluence=oi;state.speedHandles.inSpeed=os;state.speedHandles.inHandleY=oy;state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{var nx1=1-state.x2,ny1=1-state.y2,nx2=1-state.x1,ny2=1-state.y1;
                 state.x1=nx1;state.y1=ny1;state.x2=nx2;state.y2=ny2;state.valueEdited=true;syncUneditedCounterpart("value");}
             state.activeId = null;
@@ -1652,7 +1657,13 @@
                 var gt=activeGraphTransform(),hx1=state.graphMode==="speed"?state.speedHandles.outInfluence/100:state.x1,
                     hy1=state.graphMode==="speed"?state.speedHandles.outSpeed:state.y1,hx2=state.graphMode==="speed"?1-state.speedHandles.inInfluence/100:state.x2,
                     hy2=state.graphMode==="speed"?state.speedHandles.inSpeed:state.y2;
-                var x1=gt.mapX(hx1),y1=gt.mapY(hy1),x2=gt.mapX(hx2),y2=gt.mapY(hy2);
+                var x1=gt.mapX(hx1),y1=gt.mapY(state.graphMode==="speed"?state.speedHandles.outHandleY:hy1),
+                    x2=gt.mapX(hx2),y2=gt.mapY(state.graphMode==="speed"?state.speedHandles.inHandleY:hy2);
+                if(state.graphMode==="speed"){
+                    var shHit=normalizeSpeedHandles(),b1x=x1-9,b1y=gt.mapY(shHit.outSpeed),b2x=x2+9,b2y=gt.mapY(shHit.inSpeed);
+                    var bd1=(lx-b1x)*(lx-b1x)+(ly-b1y)*(ly-b1y),bd2=(lx-b2x)*(lx-b2x)+(ly-b2y)*(ly-b2y);
+                    if(bd1<=25||bd2<=25){state.draggingMode=(bd1<=bd2)?"s1":"s2";onPointerMove(lx,ly,shiftKey);return;}
+                }
                 var d1 = (lx - x1)*(lx - x1) + (ly - y1)*(ly - y1);
                 var d2 = (lx - x2)*(lx - x2) + (ly - y2)*(ly - y2);
                 var which = (d1 <= d2) ? "h1" : "h2";
@@ -1906,10 +1917,10 @@
             // Cursor past the clamp limits yields the same value as last event:
             // nothing to redraw, so don't queue another full repaint.
             if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
-                if(state.draggingMode==="h1"&&nx===sh.outInfluence/100&&ny===sh.outSpeed)return;
-                if(state.draggingMode==="h2"&&nx===1-sh.inInfluence/100&&ny===sh.inSpeed)return;
-                if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-12,Math.min(12,ny));}
-                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(-12,Math.min(12,ny));}
+                if(state.draggingMode==="s1"){sh.outSpeed=Math.max(-12,Math.min(12,ny));}
+                else if(state.draggingMode==="s2"){sh.inSpeed=Math.max(-12,Math.min(12,ny));}
+                else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-12,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
+                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(-12,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
                 state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{if(state.draggingMode==="h1"&&nx===state.x1&&ny===state.y1)return;
                 if(state.draggingMode==="h2"&&nx===state.x2&&ny===state.y2)return;
