@@ -468,6 +468,18 @@
     // The graph transform only depends on the graph rectangle and the current
     // handle heights. It used to allocate four closures on every call, and it
     // is called several times per frame (draw + pointer handling).
+    // Diagnostics are appended beside this JSX. Read-only install folders fall back to temp.
+    var flowCraftLogLast="",flowCraftLogLastAt=0;
+    function flowCraftWriteLog(stage,err,detail){
+        var msg=err?String(err):"OK",now=new Date(),sig=stage+"|"+msg;
+        if(sig===flowCraftLogLast&&now.getTime()-flowCraftLogLastAt<1000)return;
+        flowCraftLogLast=sig;flowCraftLogLastAt=now.getTime();
+        var stamp=now.getFullYear()+"-"+("0"+(now.getMonth()+1)).slice(-2)+"-"+("0"+now.getDate()).slice(-2)+" "+("0"+now.getHours()).slice(-2)+":"+("0"+now.getMinutes()).slice(-2)+":"+("0"+now.getSeconds()).slice(-2);
+        var line="["+stamp+"] ["+stage+"] "+msg+(detail?" | "+detail:"");
+        try{var sf=new File($.fileName),lf=new File(sf.parent.fsName+"/FlowCraft-debug.log");lf.encoding="UTF-8";if(lf.open("a")){lf.writeln(line);lf.close();return;}}catch(primaryLogError){}
+        try{var tf=new File(Folder.temp.fsName+"/FlowCraft-debug.log");tf.encoding="UTF-8";if(tf.open("a")){tf.writeln(line);tf.close();}}catch(fallbackLogError){}
+    }
+    flowCraftWriteLog("startup",null,"diagnostic logging enabled");
     function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
     function normalizeSpeedHandles(){var h=state.speedHandles||{};state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),
@@ -940,6 +952,8 @@
         // MASTER SINGLE-CANVAS RENDERER
         // =====================================================================
         surface.onDraw = function () {
+            var flowDrawStage="draw:init";
+            try {
             var g = this.graphics;
             var P = getPens(g);
             updateLayout(this.size.width, this.size.height);
@@ -964,6 +978,7 @@
                 }
             } catch (brandError) {}
 
+            flowDrawStage="draw:graph-transform";
             var gt = activeGraphTransform();
 
             // Live Preview Bar Time Advancement right inside onDraw!
@@ -980,6 +995,7 @@
                 }
             }
 
+            flowDrawStage=state.graphMode==="speed"?"draw:speed-curve":"draw:value-curve";
             if(state.graphMode==="speed"){
             var sh=normalizeSpeedHandles(),sx1=sh.outInfluence/100,sx2=1-sh.inInfluence/100;
             var baseY=gt.mapY(0),startY=gt.mapY(sh.outSpeed),endY=gt.mapY(sh.inSpeed);
@@ -997,7 +1013,7 @@
             var py=gt.mapY(speedAtProgress(state.previewT)),px=gt.mapX(state.previewT);g.newPath();g.ellipsePath(px-2.5,py-2.5,5,5);g.strokePath(P.blueDot);
             try{g.drawString("0",P.txtMuted,L.gx+L.gw-18,baseY-5,getFont(8));}catch(te){}
             }else{
-            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);
+            var x0 = gt.mapX(0.0), y0 = gt.mapY(0.0);
             var x3 = gt.mapX(1.0), y3 = gt.mapY(1.0);
             var x1 = gt.mapX(state.x1), y1 = gt.mapY(state.y1);
             var x2 = gt.mapX(state.x2), y2 = gt.mapY(state.y2);
@@ -1511,6 +1527,10 @@
                     } catch (ddErr) {}
                 }
             }
+            } catch(drawError) {
+                flowCraftWriteLog(flowDrawStage,drawError,"mode="+state.graphMode+"; size="+(this.size?this.size.width+"x"+this.size.height:"unknown")+"; speedHandles="+(state.speedHandles?[state.speedHandles.outInfluence,state.speedHandles.outSpeed,state.speedHandles.inInfluence,state.speedHandles.inSpeed].join(","):"none"));
+                throw drawError;
+            }
         };
 
         // =====================================================================
@@ -1863,6 +1883,7 @@
             var gt = activeGraphTransform();
             var nx = gt.unmapX(lx);
             var ny = gt.unmapY(ly);
+            if(!isFinite(nx)||!isFinite(ny)){flowCraftWriteLog("pointer:non-finite",null,"x="+lx+" y="+ly+" nx="+nx+" ny="+ny);return;}
             if (shiftKey) {
                 if (Math.abs(ny - 0.0) < 0.22) ny = 0.0;
                 else if (Math.abs(ny - 1.0) < 0.22) ny = 1.0;
@@ -1898,15 +1919,15 @@
                 lastRightClickAt = t;
                 onPointerDown(pt.x, pt.y, !!e.shiftKey, !!e.altKey, true);
             };
-            surface.addEventListener("mousedown", function (e) {
-                var pt = getDirectCanvasXY(e);
-                if (!pt) return;
-                if (isRightClick(e)) { fireRightClick(pt, e); return; }
-                onPointerDown(pt.x, pt.y, !!e.shiftKey, !!e.altKey, false);
+            surface.addEventListener("mousedown",function(e){
+                var pt=getDirectCanvasXY(e);if(!pt)return;
+                try{if(isRightClick(e)){fireRightClick(pt,e);return;}onPointerDown(pt.x,pt.y,!!e.shiftKey,!!e.altKey,false);}
+                catch(mouseDownError){state.draggingMode=null;flowCraftWriteLog("event:mousedown",mouseDownError,"x="+pt.x+" y="+pt.y+" mode="+state.graphMode);throw mouseDownError;}
             });
-            surface.addEventListener("mousemove", function (e) {
-                var pt = getDirectCanvasXY(e);
-                if (pt) onPointerMove(pt.x, pt.y, !!e.shiftKey);
+            surface.addEventListener("mousemove",function(e){
+                var pt=getDirectCanvasXY(e);if(!pt)return;
+                try{onPointerMove(pt.x,pt.y,!!e.shiftKey);}
+                catch(mouseMoveError){state.draggingMode=null;flowCraftWriteLog("event:mousemove",mouseMoveError,"x="+pt.x+" y="+pt.y+" mode="+state.graphMode);throw mouseMoveError;}
             });
             try {
                 surface.addEventListener("mousewheel",function(e){
