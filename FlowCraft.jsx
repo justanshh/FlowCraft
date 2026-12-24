@@ -1021,7 +1021,7 @@
             var pts=[];for(var st=0;st<=64;st++){var progress=st/64;pts.push([gt.mapX(progress),gt.mapY(speedAtProgress(progress))]);}
             g.newPath();g.moveTo(pts[0][0],pts[0][1]);for(var pi=1;pi<pts.length;pi++)g.lineTo(pts[pi][0],pts[pi][1]);g.strokePath(P.whiteCurve);
             var hx1=gt.mapX(sx1),hy1=gt.mapY(sh.outHandleY),hx2=gt.mapX(sx2),hy2=gt.mapY(sh.inHandleY);
-            var bx1=hx1-9,by1=gt.mapY(sh.outSpeed),bx2=hx2+9,by2=gt.mapY(sh.inSpeed);
+            var bx1=hx1+9,by1=gt.mapY(sh.outSpeed),bx2=hx2-9,by2=gt.mapY(sh.inSpeed);
             g.newPath();g.moveTo(gt.mapX(0),startY);g.lineTo(hx1,hy1);g.moveTo(gt.mapX(1),endY);g.lineTo(hx2,hy2);g.strokePath(P.yellowLine);
             g.newPath();g.ellipsePath(gt.mapX(0)-1.5,startY-1.5,3,3);g.ellipsePath(gt.mapX(1)-1.5,endY-1.5,3,3);g.strokePath(P.yellowCap);
             g.newPath();g.ellipsePath(hx1-3,hy1-3,6,6);g.ellipsePath(hx2-3,hy2-3,6,6);g.strokePath(P.yellowDot);
@@ -1660,7 +1660,7 @@
                 var x1=gt.mapX(hx1),y1=gt.mapY(state.graphMode==="speed"?state.speedHandles.outHandleY:hy1),
                     x2=gt.mapX(hx2),y2=gt.mapY(state.graphMode==="speed"?state.speedHandles.inHandleY:hy2);
                 if(state.graphMode==="speed"){
-                    var shHit=normalizeSpeedHandles(),b1x=x1-9,b1y=gt.mapY(shHit.outSpeed),b2x=x2+9,b2y=gt.mapY(shHit.inSpeed);
+                    var shHit=normalizeSpeedHandles(),b1x=x1+9,b1y=gt.mapY(shHit.outSpeed),b2x=x2-9,b2y=gt.mapY(shHit.inSpeed);
                     var bd1=(lx-b1x)*(lx-b1x)+(ly-b1y)*(ly-b1y),bd2=(lx-b2x)*(lx-b2x)+(ly-b2y)*(ly-b2y);
                     if(bd1<=25||bd2<=25){state.draggingMode=(bd1<=bd2)?"s1":"s2";onPointerMove(lx,ly,shiftKey);return;}
                 }
