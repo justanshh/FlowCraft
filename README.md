@@ -148,6 +148,22 @@ x values stay between 0 and 1. y values stay between -0.65 and 1.65. If you ente
 
 **Updating from v1.0.0:** repeat the steps above with the new file, then restart EffectCraft if the panel still shows the old version.
 
+
+## 🛠️ Changes in this PR
+
+This update focuses on making the editor more usable in docked and narrow layouts, while adding a dedicated Speed Graph workflow.
+
+- **Resizable graph and preset library:** drag the divider to give either side more space. The preset library has its own scrollbar and supports mouse-wheel scrolling.
+- **Stable preset layout:** adding or browsing presets no longer forces the graph to shrink.
+- **Value and Speed Graph modes:** switch between editing the Bézier value curve and its speed profile.
+- **Speed Graph controls:** adjust the outgoing and incoming speed handles, with square controls for vertical speed adjustment.
+- **Curve preview and readout:** see the edited curve in the graph and preview its motion before applying.
+- **Custom preset management:** save, rename, overwrite, and delete custom presets.
+- **Dropdown and interaction fixes:** corrected the section dropdown issue and improved pointer handling for graph controls.
+- **Diagnostics:** added a debug log to help investigate runtime errors.
+
+The Speed Graph is an additional editing view; the original Value Graph workflow remains available.
+
 ---
 
 ## 🧪 Compatibility
