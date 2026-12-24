@@ -1663,6 +1663,21 @@
                     var shHit=normalizeSpeedHandles(),b1x=gt.mapX(0)+7,b1y=gt.mapY(shHit.outSpeed),b2x=gt.mapX(1)-7,b2y=gt.mapY(shHit.inSpeed);
                     var bd1=(lx-b1x)*(lx-b1x)+(ly-b1y)*(ly-b1y),bd2=(lx-b2x)*(lx-b2x)+(ly-b2y)*(ly-b2y);
                     if(bd1<=25||bd2<=25){state.draggingMode=(bd1<=bd2)?"s1":"s2";onPointerMove(lx,ly,shiftKey);return;}
+                    // In Speed mode, only the yellow endpoint circles control
+                    // horizontal influence. The connecting line is visual only;
+                    // clicking it or elsewhere in the graph must not grab a handle.
+                    var cd1=(lx-x1)*(lx-x1)+(ly-y1)*(ly-y1),cd2=(lx-x2)*(lx-x2)+(ly-y2)*(ly-y2);
+                    if(cd1<=36||cd2<=36){
+                        var circleWhich=(cd1<=cd2)?"h1":"h2";
+                        if(altKey){mirrorCurve();return;}
+                        var circleDownTime=Date.now();
+                        if(lastHandleDown.mode===circleWhich&&circleDownTime-lastHandleDown.time<350){
+                            lastHandleDown.mode=null;resetHandle(circleWhich);return;
+                        }
+                        lastHandleDown.mode=circleWhich;lastHandleDown.time=circleDownTime;
+                        state.draggingMode=circleWhich;onPointerMove(lx,ly,shiftKey);return;
+                    }
+                    return;
                 }
                 var d1 = (lx - x1)*(lx - x1) + (ly - y1)*(ly - y1);
                 var d2 = (lx - x2)*(lx - x2) + (ly - y2)*(ly - y2);
