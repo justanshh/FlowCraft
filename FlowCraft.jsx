@@ -211,7 +211,7 @@
         dropdownOpen: false,     // section picker menu under the preset header
         dividerRatio: 0.51,
         presetScrollRow: 0,
-        graphMode: "value", speedHandles: {outInfluence:42,outSpeed:0,inInfluence:42,inSpeed:2.38},
+        graphMode: "value", speedHandles: {outInfluence:42,outSpeed:0,inInfluence:42,inSpeed:0},
         speedEdited:false,valueEdited:false
     };
 
@@ -483,23 +483,34 @@
     function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
     function normalizeSpeedHandles(){var h=state.speedHandles||{};state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),
-        outSpeed:Math.max(-4,Math.min(4,finiteNumber(h.outSpeed,1))),
+        outSpeed:Math.max(-12,Math.min(12,finiteNumber(h.outSpeed,0))),
         inInfluence:Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42))),
-        inSpeed:Math.max(-4,Math.min(4,finiteNumber(h.inSpeed,1)))};return state.speedHandles;}
+        inSpeed:Math.max(-12,Math.min(12,finiteNumber(h.inSpeed,0)))};return state.speedHandles;}
     function syncSpeedFromValue(){var e=.000001;state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,state.x1*100)),
-        outSpeed:Math.max(-4,Math.min(4,state.x1>e?state.y1/state.x1:1)),
+        outSpeed:Math.max(-12,Math.min(12,state.x1>e?state.y1/state.x1:0)),
         inInfluence:Math.max(.1,Math.min(100,(1-state.x2)*100)),
-        inSpeed:Math.max(-4,Math.min(4,(1-state.x2)>e?(1-state.y2)/(1-state.x2):1))};}
-    function syncValueFromSpeed(){var h=state.speedHandles;state.x1=Math.max(.001,Math.min(1,h.outInfluence/100));
+        inSpeed:Math.max(-12,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};}
+    function syncValueFromSpeed(){var h=normalizeSpeedHandles();state.x1=Math.max(.001,Math.min(1,h.outInfluence/100));
         state.y1=Math.max(-.65,Math.min(1.65,state.x1*h.outSpeed));state.x2=Math.max(0,Math.min(.999,1-h.inInfluence/100));
         state.y2=Math.max(-.65,Math.min(1.65,1-(1-state.x2)*h.inSpeed));}
     function syncUneditedCounterpart(m){if(m==="value"&&!state.speedEdited)syncSpeedFromValue();if(m==="speed"&&!state.valueEdited)syncValueFromSpeed();}
+    function speedAtProgress(progress){
+        var x=Math.max(0,Math.min(1,finiteNumber(progress,0))),t=solveTForX(x,state.x1,state.x2);
+        var dx=sampleDeriv(t,state.x1,state.x2),dy=sampleDeriv(t,state.y1,state.y2),slope;
+        if(Math.abs(dx)<.00001){if(x<=.0001)slope=state.speedHandles.outSpeed;else if(x>=.9999)slope=state.speedHandles.inSpeed;else slope=0;}else slope=dy/dx;
+        return Math.max(-12,Math.min(12,finiteNumber(slope,0)));
+    }
+    function getSpeedGraphRange(){
+        var lo=0,hi=0;for(var i=0;i<=64;i++){var v=speedAtProgress(i/64);if(v<lo)lo=v;if(v>hi)hi=v;}
+        var pad=Math.max(.12,(hi-lo)*.12);return {min:lo-pad,max:Math.max(1.05,hi+pad)};
+    }
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
-    function getSpeedGraphTransform(){var h=normalizeSpeedHandles(),lo=Math.min(-.5,h.outSpeed,h.inSpeed)-.15,hi=Math.max(1.5,h.outSpeed,h.inSpeed)+.15,sp=Math.max(1.8,hi-lo);
-        function mapX(x){return L.gx+8+x*(L.gw-16);}function mapY(y){return L.gy+L.gh-8-((y-lo)/sp)*(L.gh-16);}
-        function unmapX(x){return Math.max(.001,Math.min(.999,(x-L.gx-8)/Math.max(1,L.gw-16)));}
-        function unmapY(y){return Math.max(-4,Math.min(4,lo+((L.gy+L.gh-8-y)/Math.max(1,L.gh-16))*sp));}
+    function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=Math.max(.5,hi-lo);
+        function mapX(x){return L.gx+8+Math.max(0,Math.min(1,finiteNumber(x,0)))*(L.gw-16);}
+        function mapY(y){return L.gy+L.gh-8-((finiteNumber(y,0)-lo)/sp)*(L.gh-16);}
+        function unmapX(x){return Math.max(.001,Math.min(.999,(finiteNumber(x,L.gx+8)-L.gx-8)/Math.max(1,L.gw-16)));}
+        function unmapY(y){return Math.max(-12,Math.min(12,lo+((L.gy+L.gh-8-finiteNumber(y,L.gy+L.gh-8))/Math.max(1,L.gh-16))*sp));}
         return {mapX:mapX,mapY:mapY,unmapX:unmapX,unmapY:unmapY,minVal:lo,maxVal:hi};}
     var graphTransformCache = { key: "", gt: null };
 
@@ -1603,7 +1614,7 @@
 
             // 0. Help "?" button (a handle sitting under it still wins)
             var tabY=L.gy+3,tabX=L.gx+68;
-            if(ly>=tabY-2&&ly<=tabY+17&&lx>=tabX&&lx<=tabX+78){var nm=lx<tabX+39?"value":"speed";if(nm!==state.graphMode){if(nm==="speed"&&!state.speedEdited)syncSpeedFromValue();if(nm==="value"&&!state.valueEdited)syncValueFromSpeed();state.graphMode=nm;surface.notify("onDraw");}return;}
+            if(ly>=tabY-2&&ly<=tabY+17&&lx>=tabX&&lx<=tabX+78){var nm=lx<tabX+39?"value":"speed";if(nm!==state.graphMode){if(nm==="speed")syncSpeedFromValue();else syncValueFromSpeed();state.speedEdited=false;state.valueEdited=false;state.graphMode=nm;surface.notify("onDraw");}return;}
             var hbtn = helpButtonRect();
             if (lx >= hbtn.x - 3 && lx <= hbtn.x + hbtn.w + 3 && ly >= hbtn.y - 3 && ly <= hbtn.y + hbtn.h + 3) {
                 var gtH = activeGraphTransform();
