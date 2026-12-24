@@ -207,8 +207,10 @@
         previewT: 0.45,
         animStart: Date.now() - 450,
         applyFlashUntil: 0,      // brief pressed state on the APPLY button
-        draggingMode: null,      // "h1" | "h2" | "scrub" | null
-        dropdownOpen: false      // section picker menu under the preset header
+        draggingMode: null,      // "h1" | "h2" | "scrub" | "divider" | "scrollbar" | null
+        dropdownOpen: false,     // section picker menu under the preset header
+        dividerRatio: 0.51,
+        presetScrollRow: 0
     };
 
     // Remember direction, preview speed and library between sessions.
@@ -429,77 +431,35 @@
     }
 
     function updateLayout(rawW, rawH) {
-        var W = Math.max(200, rawW || 446);
-        var H = Math.max(210, rawH || 295);
-        var activeList = LIBRARIES[state.activeLib] || [];
-        var visibleCount = Math.min(activeList.length, 35);
-
-        // EC v19 can create docks that are just wide enough to enter the old
-        // split layout but too narrow for both a usable graph and preset grid.
-        // Stack a little sooner; the classic 447 px dock remains side-by-side.
+        var W = Math.max(200, rawW || 446), H = Math.max(210, rawH || 295);
+        var activeList = LIBRARIES[state.activeLib] || [], gridRows, baseCols;
         if (W < 440) {
-            var topH = Math.max(150, Math.floor(H * 0.43));
-            // Never reserve less than the graph rows actually need: the header
-            // sits at topH + 8 and the action row ends at graphH + 62, so a
-            // topH below 126 made them overlap (issue #1).
-            topH = Math.min(topH, Math.max(130, H - 64));
-            var graphH = Math.max(68, topH - 58);
-            var gridH = Math.max(32, H - (topH + 32));
-            var colsNarrow = chooseCols(visibleCount, W - 12, gridH, W < 250 ? 3 : (W < 330 ? 4 : 5), 44);
-            var rowsNarrow = Math.max(1, Math.ceil(visibleCount / colsNarrow));
-            L = {
-                W: W, H: H, vertical: true,
-                gx: 6, gy: 4, gw: W - 12, gh: graphH,
-                px: 6, py: 6 + graphH, pw: W - 12, ph: 16,
-                rx: 6, ry: 24 + graphH, rw: W - 12, rh: 16,
-                ax: 6, ay: 42 + graphH, aw: W - 12, ah: 20,
-                hx: 6, hy: topH + 8, hw: W - 12, hh: 18,
-                kx: 6, ky: topH + 28, kw: W - 12, kh: gridH,
-                cols: colsNarrow, rows: rowsNarrow
-            };
+            var topH = Math.max(130, Math.min(Math.max(130,H-64), Math.floor(H*state.dividerRatio)));
+            var graphH = Math.max(68,topH-58), gridH = Math.max(32,H-(topH+32));
+            baseCols = W<250?3:(W<330?4:5);
+            var colsNarrow = Math.max(1,Math.min(baseCols,Math.floor((W-22)/44)));
+            gridRows = Math.max(1,Math.floor(gridH/34));
+            L={W:W,H:H,vertical:true,gx:6,gy:4,gw:W-12,gh:graphH,
+                px:6,py:6+graphH,pw:W-12,ph:16,rx:6,ry:24+graphH,rw:W-12,rh:16,
+                ax:6,ay:42+graphH,aw:W-12,ah:20,hx:6,hy:topH+8,hw:W-12,hh:18,
+                kx:6,ky:topH+28,kw:W-12,kh:gridH,cols:colsNarrow,rows:gridRows};
         } else {
-            // Avoid a fixed 200px graph: allocate half of the real panel width
-            // to the curve and half to the preset browser, as in aescripts Flow.
-            var outer = 4;
-            var gap = 24;
-            var contentW = Math.max(220, W - outer * 2);
-            // The graph gets a slight width advantage; the preset grid keeps
-            // enough room for seven readable labels on a full-size dock.
-            var leftW = Math.floor((contentW - gap) * 0.51);
-            var rightX = outer + leftW + gap;
-            var rightW = Math.max(100, W - rightX - outer);
-            var colsWide = chooseCols(visibleCount, rightW, Math.max(80, H - 36), rightW >= 330 ? 7 : (rightW >= 245 ? 5 : 4), 44);
-            var rowsWide = Math.max(1, Math.ceil(visibleCount / colsWide));
-
-            var ah = 24;
-            var rh = 18;
-            var ph = 18;
-            var ay = H - ah - 4;
-            var ry = ay - rh - 3;
-            var py = ry - ph - 3;
-            var gh = Math.max(80, py - 8);
-
-            L = {
-                W: W, H: H, vertical: false,
-                gx: outer, gy: 4, gw: leftW, gh: gh,
-                px: outer, py: py, pw: leftW, ph: ph,
-                rx: outer, ry: ry, rw: leftW, rh: rh,
-                ax: outer, ay: ay, aw: leftW, ah: ah,
-                hx: rightX, hy: 4, hw: rightW, hh: 24,
-                kx: rightX, ky: 32, kw: rightW, kh: Math.max(80, H - 36),
-                cols: colsWide, rows: rowsWide
-            };
+            var outer=4,gap=24,usableW=Math.max(220,W-8)-gap;
+            var ratio=Math.max(0.35,Math.min(0.68,state.dividerRatio));
+            var leftW=Math.max(150,Math.min(usableW-120,Math.floor(usableW*ratio)));
+            var rightX=outer+leftW+gap,rightW=Math.max(120,W-rightX-outer);
+            baseCols=rightW>=330?7:(rightW>=245?5:4);
+            var colsWide=Math.max(1,Math.min(baseCols,Math.floor((rightW-10)/44)));
+            var ah=24,rh=18,ph=18,ay=H-ah-4,ry=ay-rh-3,py=ry-ph-3,gh=Math.max(80,py-8);
+            var gridHWide=Math.max(80,H-36);gridRows=Math.max(1,Math.floor(gridHWide/34));
+            L={W:W,H:H,vertical:false,gx:outer,gy:4,gw:leftW,gh:gh,
+                px:outer,py:py,pw:leftW,ph:ph,rx:outer,ry:ry,rw:leftW,rh:rh,
+                ax:outer,ay:ay,aw:leftW,ah:ah,hx:rightX,hy:4,hw:rightW,hh:24,
+                kx:rightX,ky:32,kw:rightW,kh:gridHWide,cols:colsWide,rows:gridRows};
         }
-        // The default section fills its area exactly as before. Smaller sections
-        // use the space they are given, but never taller than a square cell, so
-        // rows sit tight under the header instead of stretching across the dock.
-        //
-        // Cell height is always derived from the grid rectangle divided by the
-        // number of rows, so a row can never draw outside the grid (issue #1).
-        // On very short docks the cells simply get small and labels are skipped.
-        L.cellH = (state.activeLib === "default")
-            ? L.kh / L.rows
-            : Math.min(L.kh / L.rows, L.kw / L.cols + 6);
+        L.gridW=Math.max(1,L.kw-10);L.cellH=Math.max(1,L.kh/L.rows);
+        L.totalRows=Math.max(1,Math.ceil(activeList.length/L.cols));
+        state.presetScrollRow=Math.max(0,Math.min(state.presetScrollRow,Math.max(0,L.totalRows-L.rows)));
         return L;
     }
 
@@ -1308,22 +1268,24 @@
             // 6. RESPONSIVE VISUAL PRESET GRID (7 columns on wide docks, fewer on narrow)
             // -----------------------------------------------------------------
             var list = LIBRARIES[state.activeLib] || [];
-            var cellW = L.kw / L.cols;
+            var cellW = L.gridW / L.cols;
             var cellH = L.cellH;
             var maxGridItems = L.cols * L.rows;
+            var firstPresetIndex = state.presetScrollRow * L.cols;
+            var lastPresetIndex = Math.min(list.length, firstPresetIndex + maxGridItems);
             var labelFont = getFont(10);
             var labelFontSmall = getFont(9);
 
             var geomKey = state.activeLib + "|" + state.activeId + "|" + L.cols + "|" + L.rows +
-                "|" + cellW + "|" + cellH + "|" + L.kx + "|" + L.ky + "|" + list.length;
+                "|" + cellW + "|" + cellH + "|" + L.kx + "|" + L.ky + "|" + list.length + "|" + state.presetScrollRow;
             var presetGeom;
             if (state.activeLib !== "custom" && presetGeomCache.key === geomKey && presetGeomCache.geom) {
                 presetGeom = presetGeomCache.geom;
             } else {
                 presetGeom = [];
-                for (var j = 0; j < list.length && j < maxGridItems; j++) {
+                for (var j = firstPresetIndex; j < lastPresetIndex; j++) {
                     var p = list[j];
-                    var row = Math.floor(j / L.cols);
+                    var row = Math.floor(j / L.cols) - state.presetScrollRow;
                     var col = j % L.cols;
 
                     var cellX = L.kx + col * cellW;
@@ -1464,6 +1426,14 @@
                 } catch (e) {}
             }
 
+            if (L.totalRows > L.rows) {
+                var sbX=L.kx+L.kw-7,sbY=L.ky+2,sbH=Math.max(12,L.kh-4);
+                var thumbH=Math.max(12,sbH*L.rows/L.totalRows),maxScroll=Math.max(1,L.totalRows-L.rows);
+                var thumbY=sbY+(sbH-thumbH)*state.presetScrollRow/maxScroll;
+                g.newPath();g.rectPath(sbX,sbY,3,sbH);g.fillPath(P.grid);
+                g.newPath();g.rectPath(sbX-1,thumbY,5,thumbH);g.fillPath(P.iconMuted);
+            }
+
             // -----------------------------------------------------------------
             // 7. SECTION DROPDOWN (drawn last so it covers the preset grid)
             // -----------------------------------------------------------------
@@ -1566,6 +1536,20 @@
                     showShortcutHelp();
                     return;
                 }
+            }
+
+            if (L.vertical ? Math.abs(ly-(L.hy-4))<=7 : Math.abs(lx-(L.gx+L.gw+10))<=8) {
+                state.draggingMode="divider";onPointerMove(lx,ly,shiftKey);return;
+            }
+            var sbLeft=L.kx+L.kw-10;
+            if(L.totalRows>L.rows&&lx>=sbLeft&&lx<=L.kx+L.kw&&ly>=L.ky&&ly<=L.ky+L.kh){
+                state.draggingMode="scrollbar";
+                var maxScrollRows=Math.max(1,L.totalRows-L.rows),trackHeight=Math.max(1,L.kh-4);
+                var thumbHeight=Math.max(12,trackHeight*L.rows/L.totalRows);
+                var thumbTop=L.ky+2+(trackHeight-thumbHeight)*state.presetScrollRow/maxScrollRows;
+                if(ly<thumbTop||ly>thumbTop+thumbHeight)state.presetScrollRow=Math.max(0,Math.min(maxScrollRows,
+                    Math.round((ly-L.ky-thumbHeight*0.5-2)/Math.max(1,trackHeight-thumbHeight)*maxScrollRows)));
+                surface.notify("onDraw");return;
             }
 
             // 1. Check Graph Box
@@ -1726,10 +1710,10 @@
 
             // 6. Check Responsive Preset Grid
             if (lx >= L.kx && lx <= L.kx + L.kw && ly >= L.ky && ly <= L.ky + L.kh) {
-                var col = Math.floor((lx - L.kx) / (L.kw / L.cols));
+                var col = Math.floor((lx - L.kx) / (L.gridW / L.cols));
                 var row = Math.floor((ly - L.ky) / L.cellH);
                 if (col >= 0 && col < L.cols && row >= 0 && row < L.rows) {
-                    var idx = row * L.cols + col;
+                    var idx = (row + state.presetScrollRow) * L.cols + col;
                     var list = LIBRARIES[state.activeLib] || [];
                     if (idx >= 0 && idx < list.length) {
                         var item = list[idx];
@@ -1783,6 +1767,19 @@
             }
 
             updateLayout(surface.size.width, surface.size.height);
+
+            if(state.draggingMode==="divider"){
+                if(L.vertical)state.dividerRatio=Math.max(0.38,Math.min(0.68,(ly-4)/Math.max(1,L.H)));
+                else state.dividerRatio=Math.max(0.35,Math.min(0.68,(lx-14)/Math.max(1,L.W-32)));
+                updateLayout(surface.size.width,surface.size.height);surface.notify("onDraw");return;
+            }
+            if(state.draggingMode==="scrollbar"){
+                var maxRows=Math.max(0,L.totalRows-L.rows),trackH=Math.max(1,L.kh-4);
+                var thumbH=Math.max(12,trackH*L.rows/Math.max(1,L.totalRows));
+                state.presetScrollRow=Math.max(0,Math.min(maxRows,
+                    Math.round((ly-L.ky-2-thumbH*0.5)/Math.max(1,trackH-thumbH)*maxRows)));
+                surface.notify("onDraw");return;
+            }
 
             if (state.draggingMode === "scrub") {
                 var trackL = L.px + 18;
@@ -1846,6 +1843,18 @@
                 var pt = getDirectCanvasXY(e);
                 if (pt) onPointerMove(pt.x, pt.y, !!e.shiftKey);
             });
+            try {
+                surface.addEventListener("mousewheel",function(e){
+                    var pt=getDirectCanvasXY(e);
+                    if(!pt||pt.x<L.kx||pt.x>L.kx+L.kw||pt.y<L.ky||pt.y>L.ky+L.kh)return;
+                    var delta=typeof e.wheelDelta==="number"?e.wheelDelta:
+                        (typeof e.deltaY==="number"?-e.deltaY:(typeof e.detail==="number"?-e.detail*40:0));
+                    if(!delta)return;
+                    var maxRows=Math.max(0,L.totalRows-L.rows);
+                    state.presetScrollRow=Math.max(0,Math.min(maxRows,state.presetScrollRow+(delta<0?1:-1)));
+                    surface.notify("onDraw");
+                });
+            }catch(wheelError){}
             try {
                 surface.addEventListener("rightclick", function (e) { fireRightClick(getDirectCanvasXY(e), e); });
             } catch (rightClickError) {}
