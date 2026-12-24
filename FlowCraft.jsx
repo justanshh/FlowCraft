@@ -483,35 +483,35 @@
     function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
     function normalizeSpeedHandles(){var h=state.speedHandles||{};state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),
-        outSpeed:Math.max(-12,Math.min(12,finiteNumber(h.outSpeed,0))),
+        outSpeed:Math.max(0,Math.min(12,finiteNumber(h.outSpeed,0))),
         inInfluence:Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42))),
-        inSpeed:Math.max(-12,Math.min(12,finiteNumber(h.inSpeed,0))),
-        outHandleY:Math.max(-12,Math.min(12,finiteNumber(h.outHandleY,finiteNumber(h.outSpeed,0)))),
-        inHandleY:Math.max(-12,Math.min(12,finiteNumber(h.inHandleY,finiteNumber(h.inSpeed,0))))};return state.speedHandles;}
+        inSpeed:Math.max(0,Math.min(12,finiteNumber(h.inSpeed,0))),
+        outHandleY:Math.max(0,Math.min(12,finiteNumber(h.outHandleY,finiteNumber(h.outSpeed,0)))),
+        inHandleY:Math.max(0,Math.min(12,finiteNumber(h.inHandleY,finiteNumber(h.inSpeed,0))))};return state.speedHandles;}
     function syncSpeedFromValue(){var e=.000001;state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,state.x1*100)),
-        outSpeed:Math.max(-12,Math.min(12,state.x1>e?state.y1/state.x1:0)),
+        outSpeed:Math.max(0,Math.min(12,state.x1>e?state.y1/state.x1:0)),
         inInfluence:Math.max(.1,Math.min(100,(1-state.x2)*100)),
-        inSpeed:Math.max(-12,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};
+        inSpeed:Math.max(0,Math.min(12,(1-state.x2)>e?(1-state.y2)/(1-state.x2):0))};
         state.speedHandles.outHandleY=state.speedHandles.outSpeed;state.speedHandles.inHandleY=state.speedHandles.inSpeed;}
     function syncValueFromSpeed(){var h=normalizeSpeedHandles(),outSpan=Math.max(.001,h.outInfluence/100),inSpan=Math.max(.001,h.inInfluence/100);
-        h.outSpeed=Math.max(-.65/outSpan,Math.min(1.65/outSpan,h.outSpeed));
-        h.inSpeed=Math.max(-.65/inSpan,Math.min(1.65/inSpan,h.inSpeed));
+        h.outSpeed=Math.max(0,Math.min(1.65/outSpan,h.outSpeed));
+        h.inSpeed=Math.max(0,Math.min(1.65/inSpan,h.inSpeed));
         state.x1=outSpan;state.y1=outSpan*h.outSpeed;state.x2=1-inSpan;state.y2=1-inSpan*h.inSpeed;}
     function syncUneditedCounterpart(m){if(m==="value"&&!state.speedEdited)syncSpeedFromValue();if(m==="speed"&&!state.valueEdited)syncValueFromSpeed();}
     function speedAtProgress(progress){
         var x=Math.max(0,Math.min(1,finiteNumber(progress,0))),t=solveTForX(x,state.x1,state.x2);
         var dx=sampleDeriv(t,state.x1,state.x2),dy=sampleDeriv(t,state.y1,state.y2),slope;
         if(Math.abs(dx)<.00001){if(x<=.0001)slope=state.speedHandles.outSpeed;else if(x>=.9999)slope=state.speedHandles.inSpeed;else slope=0;}else slope=dy/dx;
-        return Math.max(-12,Math.min(12,finiteNumber(slope,0)));
+        return Math.max(0,Math.min(12,finiteNumber(slope,0)));
     }
-    function getSpeedGraphRange(){return {min:-2,max:4};}
+    function getSpeedGraphRange(){return {min:0,max:4};}
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
     function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=hi-lo;
         function mapX(x){return L.gx+8+Math.max(0,Math.min(1,finiteNumber(x,0)))*(L.gw-16);}
         function mapY(y){return L.gy+L.gh-8-((finiteNumber(y,0)-lo)/sp)*(L.gh-16);}
         function unmapX(x){return Math.max(.001,Math.min(.999,(finiteNumber(x,L.gx+8)-L.gx-8)/Math.max(1,L.gw-16)));}
-        function unmapY(y){return Math.max(-12,Math.min(12,lo+((L.gy+L.gh-8-finiteNumber(y,L.gy+L.gh-8))/Math.max(1,L.gh-16))*sp));}
+        function unmapY(y){return Math.max(0,Math.min(12,lo+((L.gy+L.gh-8-finiteNumber(y,L.gy+L.gh-8))/Math.max(1,L.gh-16))*sp));}
         return {mapX:mapX,mapY:mapY,unmapX:unmapX,unmapY:unmapY,minVal:lo,maxVal:hi};}
     var graphTransformCache = { key: "", gt: null };
 
@@ -1917,10 +1917,10 @@
             // Cursor past the clamp limits yields the same value as last event:
             // nothing to redraw, so don't queue another full repaint.
             if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
-                if(state.draggingMode==="s1"){sh.outSpeed=Math.max(-12,Math.min(12,ny));}
-                else if(state.draggingMode==="s2"){sh.inSpeed=Math.max(-12,Math.min(12,ny));}
-                else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-12,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
-                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(-12,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
+                if(state.draggingMode==="s1"){sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
+                else if(state.draggingMode==="s2"){sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
+                else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
+                else if(state.draggingMode==="h2"){sh.inInfluence=Math.max(.1,Math.min(100,(1-nx)*100));sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
                 state.speedEdited=true;syncUneditedCounterpart("speed");
             }else{if(state.draggingMode==="h1"&&nx===state.x1&&ny===state.y1)return;
                 if(state.draggingMode==="h2"&&nx===state.x2&&ny===state.y2)return;
