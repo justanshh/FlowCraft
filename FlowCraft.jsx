@@ -482,7 +482,7 @@
     }
     flowCraftWriteLog("startup",null,"diagnostic logging enabled");
     function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
-    function normalizeSpeedHandles(){var h=state.speedHandles||{},oi=Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),ii=Math.max(.1,Math.min(100-oi,finiteNumber(h.inInfluence,42)));state.speedHandles={
+    function normalizeSpeedHandles(preferred){var h=state.speedHandles||{},oi=Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),ii=Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42)));if(oi+ii>100){if(preferred==="h2")oi=100-ii;else ii=100-oi;}state.speedHandles={
         outInfluence:oi,
         outSpeed:Math.max(0,Math.min(12,finiteNumber(h.outSpeed,0))),
         inInfluence:ii,
@@ -506,7 +506,7 @@
         if(Math.abs(dx)<.00001){if(x<=.0001)slope=state.speedHandles.outSpeed;else if(x>=.9999)slope=state.speedHandles.inSpeed;else slope=0;}else slope=dy/dx;
         return Math.max(0,Math.min(12,finiteNumber(slope,0)));
     }
-    function getSpeedGraphRange(){return {min:0,max:3.5};}
+    function getSpeedGraphRange(){return {min:0,max:3.0};}
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
     function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=hi-lo;
         function mapX(x){return L.gx+8+Math.max(0,Math.min(1,finiteNumber(x,0)))*(L.gw-16);}
@@ -1945,7 +1945,7 @@
 
             // Cursor past the clamp limits yields the same value as last event:
             // nothing to redraw, so don't queue another full repaint.
-            if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
+            if(state.graphMode==="speed"){var sh=normalizeSpeedHandles(state.draggingMode);
                 if(state.draggingMode==="s1"){sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
                 else if(state.draggingMode==="s2"){sh.inSpeed=Math.max(0,Math.min(12,ny));sh.inHandleY=sh.inSpeed;}
                 else if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100-sh.inInfluence,nx*100));sh.outSpeed=Math.max(0,Math.min(12,ny));sh.outHandleY=sh.outSpeed;}
