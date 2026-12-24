@@ -2043,6 +2043,10 @@
                     state.activeId = null;
                     state.x1 = 0.42; state.y1 = 0.00; state.x2 = 0.58; state.y2 = 1.00;
                 }
+                syncSpeedFromValue();
+                state.speedEdited = false;
+                state.valueEdited = false;
+                state.presetScrollRow = 0;
             }
             surface.notify("onDraw");
         }
