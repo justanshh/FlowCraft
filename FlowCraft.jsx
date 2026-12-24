@@ -502,12 +502,9 @@
         if(Math.abs(dx)<.00001){if(x<=.0001)slope=state.speedHandles.outSpeed;else if(x>=.9999)slope=state.speedHandles.inSpeed;else slope=0;}else slope=dy/dx;
         return Math.max(-12,Math.min(12,finiteNumber(slope,0)));
     }
-    function getSpeedGraphRange(){
-        var lo=0,hi=0;for(var i=0;i<=64;i++){var v=speedAtProgress(i/64);if(v<lo)lo=v;if(v>hi)hi=v;}
-        var pad=Math.max(.12,(hi-lo)*.12);return {min:lo-pad,max:Math.max(1.05,hi+pad)};
-    }
+    function getSpeedGraphRange(){return {min:-2,max:4};}
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
-    function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=Math.max(.5,hi-lo);
+    function getSpeedGraphTransform(){var range=getSpeedGraphRange(),lo=range.min,hi=range.max,sp=hi-lo;
         function mapX(x){return L.gx+8+Math.max(0,Math.min(1,finiteNumber(x,0)))*(L.gw-16);}
         function mapY(y){return L.gy+L.gh-8-((finiteNumber(y,0)-lo)/sp)*(L.gh-16);}
         function unmapX(x){return Math.max(.001,Math.min(.999,(finiteNumber(x,L.gx+8)-L.gx-8)/Math.max(1,L.gw-16)));}
@@ -1007,6 +1004,7 @@
                 }
             }
 
+            var easedPlayY=evalBezierY(state.previewT,state.x1,state.y1,state.x2,state.y2);
             flowDrawStage=state.graphMode==="speed"?"draw:speed-curve":"draw:value-curve";
             if(state.graphMode==="speed"){
             var sh=normalizeSpeedHandles(),sx1=sh.outInfluence/100,sx2=1-sh.inInfluence/100;
@@ -1016,6 +1014,7 @@
                 var val=gt.minVal+(gt.maxVal-gt.minVal)*gi/4,hy=gt.mapY(val);g.moveTo(L.gx+8,hy);g.lineTo(L.gx+L.gw-8,hy);}
             g.strokePath(P.grid);
             g.newPath();g.moveTo(gt.mapX(0),baseY);g.lineTo(gt.mapX(1),baseY);g.strokePath(P.blueAxis);
+            var linearY=gt.mapY(1);g.newPath();g.moveTo(L.gx+8,linearY);g.lineTo(L.gx+L.gw-8,linearY);g.strokePath(P.dimAxis);
             var pts=[];for(var st=0;st<=64;st++){var progress=st/64;pts.push([gt.mapX(progress),gt.mapY(speedAtProgress(progress))]);}
             g.newPath();g.moveTo(pts[0][0],pts[0][1]);for(var pi=1;pi<pts.length;pi++)g.lineTo(pts[pi][0],pts[pi][1]);g.strokePath(P.whiteCurve);
             var hx1=gt.mapX(sx1),hy1=gt.mapY(sh.outSpeed),hx2=gt.mapX(sx2),hy2=gt.mapY(sh.inSpeed);
@@ -1093,7 +1092,6 @@
             g.strokePath(P.yellowDot);
 
             // Live Playhead Blue Dot on Curve
-            var easedPlayY = evalBezierY(state.previewT, state.x1, state.y1, state.x2, state.y2);
             var playCurveX = gt.mapX(state.previewT);
             var playCurveY = gt.mapY(easedPlayY);
             g.newPath();
@@ -1192,7 +1190,11 @@
 
             // Center Coordinate Readout Text (Compact spacing when narrow so it never touches ★)
             var sep = (L.rw < 162) ? "," : ", ";
-            var coordStr =
+            var coordStr = state.graphMode==="speed" ?
+                state.speedHandles.outInfluence.toFixed(2) + sep +
+                state.speedHandles.outSpeed.toFixed(2) + sep +
+                state.speedHandles.inInfluence.toFixed(2) + sep +
+                state.speedHandles.inSpeed.toFixed(2) :
                 state.x1.toFixed(2) + sep +
                 state.y1.toFixed(2) + sep +
                 state.x2.toFixed(2) + sep +
