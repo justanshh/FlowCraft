@@ -468,6 +468,12 @@
     // The graph transform only depends on the graph rectangle and the current
     // handle heights. It used to allocate four closures on every call, and it
     // is called several times per frame (draw + pointer handling).
+    function finiteNumber(v, fallback){var n=Number(v);return isFinite(n)?n:fallback;}
+    function normalizeSpeedHandles(){var h=state.speedHandles||{};state.speedHandles={
+        outInfluence:Math.max(.1,Math.min(100,finiteNumber(h.outInfluence,42))),
+        outSpeed:Math.max(-4,Math.min(4,finiteNumber(h.outSpeed,1))),
+        inInfluence:Math.max(.1,Math.min(100,finiteNumber(h.inInfluence,42))),
+        inSpeed:Math.max(-4,Math.min(4,finiteNumber(h.inSpeed,1)))};return state.speedHandles;}
     function syncSpeedFromValue(){var e=.000001;state.speedHandles={
         outInfluence:Math.max(.1,Math.min(100,state.x1*100)),
         outSpeed:Math.max(-4,Math.min(4,state.x1>e?state.y1/state.x1:1)),
@@ -478,7 +484,7 @@
         state.y2=Math.max(-.65,Math.min(1.65,1-(1-state.x2)*h.inSpeed));}
     function syncUneditedCounterpart(m){if(m==="value"&&!state.speedEdited)syncSpeedFromValue();if(m==="speed"&&!state.valueEdited)syncValueFromSpeed();}
     function activeGraphTransform(){return state.graphMode==="speed"?getSpeedGraphTransform():getGraphTransform();}
-    function getSpeedGraphTransform(){var h=state.speedHandles,lo=Math.min(-.5,h.outSpeed,h.inSpeed)-.15,hi=Math.max(1.5,h.outSpeed,h.inSpeed)+.15,sp=Math.max(1.8,hi-lo);
+    function getSpeedGraphTransform(){var h=normalizeSpeedHandles(),lo=Math.min(-.5,h.outSpeed,h.inSpeed)-.15,hi=Math.max(1.5,h.outSpeed,h.inSpeed)+.15,sp=Math.max(1.8,hi-lo);
         function mapX(x){return L.gx+8+x*(L.gw-16);}function mapY(y){return L.gy+L.gh-8-((y-lo)/sp)*(L.gh-16);}
         function unmapX(x){return Math.max(.001,Math.min(.999,(x-L.gx-8)/Math.max(1,L.gw-16)));}
         function unmapY(y){return Math.max(-4,Math.min(4,lo+((L.gy+L.gh-8-y)/Math.max(1,L.gh-16))*sp));}
@@ -953,7 +959,7 @@
                     g.drawString("FlowCraft", P.txtWhite, L.gx + 8, 9, brandFont);
                     if (L.gw > 140) {
                         var credit = "by just_anshh";
-                        g.drawString(credit, P.txtMuted, L.gx + 70, 11, creditFont);
+                        g.drawString(credit, P.txtMuted, L.gx + 90, 11, creditFont);
                     }
                 }
             } catch (brandError) {}
@@ -975,6 +981,7 @@
             }
 
             if(state.graphMode==="speed"){
+            normalizeSpeedHandles();
             var x0=gt.mapX(0),y0=gt.mapY(1),x3=gt.mapX(1),y3=gt.mapY(1);
             var sx1=state.speedHandles.outInfluence/100,sy1=state.speedHandles.outSpeed,sx2=1-state.speedHandles.inInfluence/100,sy2=state.speedHandles.inSpeed;
             var x1=gt.mapX(sx1),y1=gt.mapY(sy1),x2=gt.mapX(sx2),y2=gt.mapY(sy2);
@@ -1863,7 +1870,7 @@
 
             // Cursor past the clamp limits yields the same value as last event:
             // nothing to redraw, so don't queue another full repaint.
-            if(state.graphMode==="speed"){var sh=state.speedHandles;
+            if(state.graphMode==="speed"){var sh=normalizeSpeedHandles();
                 if(state.draggingMode==="h1"&&nx===sh.outInfluence/100&&ny===sh.outSpeed)return;
                 if(state.draggingMode==="h2"&&nx===1-sh.inInfluence/100&&ny===sh.inSpeed)return;
                 if(state.draggingMode==="h1"){sh.outInfluence=Math.max(.1,Math.min(100,nx*100));sh.outSpeed=Math.max(-4,Math.min(4,ny));}
