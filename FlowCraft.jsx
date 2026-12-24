@@ -208,7 +208,6 @@
         animStart: Date.now() - 450,
         applyFlashUntil: 0,      // brief pressed state on the APPLY button
         draggingMode: null,      // "h1" | "h2" | "scrub" | "divider" | "scrollbar" | null
-        dragOffsetX: 0, dragOffsetY: 0, // preserve the grab point while dragging Speed handles
         dropdownOpen: false,     // section picker menu under the preset header
         dividerRatio: 0.51,
         presetScrollRow: 0,
@@ -1655,10 +1654,6 @@
                 var d1 = (lx - x1)*(lx - x1) + (ly - y1)*(ly - y1);
                 var d2 = (lx - x2)*(lx - x2) + (ly - y2)*(ly - y2);
                 var which = (d1 <= d2) ? "h1" : "h2";
-                // Speed mode is handle-driven: do not grab whichever handle is
-                // nearest when the user clicks elsewhere in the graph. The old
-                // behaviour made the handle teleport to every click position.
-                if (state.graphMode === "speed" && Math.min(d1, d2) > 18 * 18) return;
                 if (altKey) { mirrorCurve(); return; }
                 var downTime = Date.now();
                 if (lastHandleDown.mode === which && downTime - lastHandleDown.time < 350) {
@@ -1669,13 +1664,6 @@
                 lastHandleDown.mode = which;
                 lastHandleDown.time = downTime;
                 state.draggingMode = which;
-                if (state.graphMode === "speed") {
-                    state.dragOffsetX = lx - (which === "h1" ? x1 : x2);
-                    state.dragOffsetY = ly - (which === "h1" ? y1 : y2);
-                } else {
-                    state.dragOffsetX = 0;
-                    state.dragOffsetY = 0;
-                }
                 onPointerMove(lx, ly, shiftKey);
                 return;
             }
@@ -1904,12 +1892,6 @@
                 return;
             }
 
-            // In Speed mode, retain the exact point where the user grabbed the
-            // yellow handle. This prevents a jump when grabbing its enlarged hit area.
-            if (state.graphMode === "speed" && (state.draggingMode === "h1" || state.draggingMode === "h2")) {
-                lx -= state.dragOffsetX;
-                ly -= state.dragOffsetY;
-            }
             var gt = activeGraphTransform();
             var nx = gt.unmapX(lx);
             var ny = gt.unmapY(ly);
@@ -1974,7 +1956,7 @@
             try {
                 surface.addEventListener("rightclick", function (e) { fireRightClick(getDirectCanvasXY(e), e); });
             } catch (rightClickError) {}
-            function endDrag() { state.draggingMode = null; state.dragOffsetX = 0; state.dragOffsetY = 0; }
+            function endDrag() { state.draggingMode = null; }
             surface.addEventListener("mouseup", endDrag);
             // Releasing outside the panel must also end the drag, otherwise the
             // next mousemove keeps moving the handle with no button held.
